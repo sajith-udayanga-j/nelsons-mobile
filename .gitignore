@@ -49,3 +49,8 @@ app.*.map.json
 
 # FVM Version Cache
 .fvm/
+
+# Android Release Signing
+android/key.properties
+*.jks
+*.keystore

@@ -1,0 +1,25 @@
+<svg width="320" height="260" viewBox="0 0 320 260" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <circle cx="160" cy="130" r="108" fill="#EBF3FE"/>
+  <circle cx="248" cy="64" r="24" fill="#DCEBFF"/>
+  <circle cx="64" cy="192" r="16" fill="#D5F5E3"/>
+  <!-- Road / Route curve -->
+  <path d="M46 196C90 196 104 146 154 146C204 146 218 96 266 96" stroke="#1E63E9" stroke-width="5" stroke-linecap="round" stroke-dasharray="10 8"/>
+  <!-- Storefront -->
+  <rect x="206" y="128" width="76" height="58" rx="10" fill="#FFFFFF" stroke="#1E63E9" stroke-width="3"/>
+  <path d="M202 132L214 112H274L286 132H202Z" fill="#1E63E9"/>
+  <rect x="220" y="148" width="20" height="38" rx="4" fill="#EBF3FE" stroke="#1E63E9" stroke-width="2"/>
+  <rect x="248" y="148" width="22" height="18" rx="4" fill="#D5F5E3" stroke="#10B981" stroke-width="2"/>
+  <!-- GPS Pin -->
+  <path d="M244 48C230.7 48 220 58.7 220 72C220 89.6 244 108 244 108C244 108 268 89.6 268 72C268 58.7 257.3 48 244 48Z" fill="#10B981"/>
+  <circle cx="244" cy="71" r="9" fill="#FFFFFF"/>
+  <!-- Delivery Van -->
+  <rect x="44" y="148" width="84" height="44" rx="10" fill="#1E63E9"/>
+  <path d="M128 160H150C156 160 162 166 164 174L166 192H128V160Z" fill="#3B82F6"/>
+  <path d="M134 166H149C152 166 156 170 157 175H134V166Z" fill="#EBF3FE"/>
+  <rect x="56" y="160" width="38" height="10" rx="4" fill="#FFFFFF" fill-opacity="0.35"/>
+  <circle cx="72" cy="196" r="11" fill="#1F2937" stroke="#FFFFFF" stroke-width="3"/>
+  <circle cx="144" cy="196" r="11" fill="#1F2937" stroke="#FFFFFF" stroke-width="3"/>
+  <!-- Sparkles -->
+  <circle cx="88" cy="78" r="5" fill="#F59E0B"/>
+  <circle cx="122" cy="58" r="3" fill="#1E63E9"/>
+</svg>

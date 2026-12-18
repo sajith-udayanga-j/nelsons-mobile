@@ -6,6 +6,7 @@ import 'package:mobile_sales_app/business_logic/models/payment.dart';
 import 'package:mobile_sales_app/business_logic/providers/sales_provider.dart';
 import 'package:mobile_sales_app/core/database/app_database.dart';
 import 'package:mobile_sales_app/core/services/number_generator_service.dart';
+import 'package:mobile_sales_app/core/utils/currency_rounding.dart';
 import 'package:mobile_sales_app/core/utils/date_utils.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -57,16 +58,16 @@ class PaymentRepository {
             slNo: Value(salesNo),
             slDate: Value(formattedDate),
             invNo: Value(invoiceNo),
-            totAmount: Value(salesState.totalAmount),
-            netAmount: Value(salesState.finalAmount),
-            cashAmount: Value(payment.cashAmount),
-            chqAmount: Value(payment.totalChequeAmount), // Total of all cheques
-            creditAmount: Value(payment.creditAmount),
-            discountAmount: Value(salesState.overallDiscount),
+            totAmount: Value(round2(salesState.totalAmount)),
+            netAmount: Value(round2(salesState.finalAmount)),
+            cashAmount: Value(round2(payment.cashAmount)),
+            chqAmount: Value(round2(payment.totalChequeAmount)), // Total of all cheques
+            creditAmount: Value(round2(payment.creditAmount)),
+            discountAmount: Value(round2(salesState.overallDiscount)),
             discountType: Value(discountType),
             customerCode: Value(customerCode),
             isUpload: Value(false),
-            returnTotal: Value(salesState.totalReturnAmount),
+            returnTotal: Value(round2(salesState.totalReturnAmount)),
             operator: Value(userLogin.code),
             storeCode: Value(storeCode),
             status: Value('Active'),
@@ -95,7 +96,7 @@ class PaymentRepository {
               accNo: Value(cheque.accountNo ?? ''),
               chqNo: Value(cheque.chequeNo),
               chqDate: Value(formattedDate),
-              amount: Value(cheque.amount),
+              amount: Value(round2(cheque.amount)),
             ),
           );
     }

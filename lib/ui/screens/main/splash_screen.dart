@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lottie/lottie.dart';
@@ -12,6 +13,7 @@ import 'package:mobile_sales_app/core/database/app_database.dart';
 import 'package:mobile_sales_app/theme/apptheme.dart';
 import 'package:mobile_sales_app/ui/widgets/app_dialogs.dart';
 import 'package:mobile_sales_app/ui/screens/main/cluster_selection_screen.dart';
+import 'package:mobile_sales_app/ui/screens/main/onboarding_screen.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
@@ -57,19 +59,21 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       await _initializeDatabase();
       if (!mounted) return;
 
-      await ref.read(authProvider.notifier).checkAuthState();
+      // Avoid redundant auth check if AuthNotifier constructor already completed it
+      if (ref.read(authProvider).isInitializing) {
+        await ref.read(authProvider.notifier).checkAuthState();
+      }
+      if (!mounted) return;
+
       final isAuthenticated = ref.read(authProvider).isAuthenticated;
       Cluster? selectedCluster;
 
       if (isAuthenticated) {
         final prefs = await SharedPreferences.getInstance();
         final username = prefs.getString('username') ?? '';
+        final db = ref.read(appDatabaseProvider);
         final userLogin =
-            username.isEmpty
-                ? null
-                : await ref
-                    .read(appDatabaseProvider)
-                    .getCurrentUserLogin(username);
+            username.isEmpty ? null : await db.getCurrentUserLogin(username);
         final clusterCode =
             userLogin?.cluster ?? prefs.getString('clusterCode') ?? '';
 
@@ -78,43 +82,81 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
         }
 
         selectedCluster = Cluster(code: clusterCode, description: clusterCode);
-      } else {
-        try {
-          await ref.read(masterDataProvider.notifier).fetchClusters();
-        } catch (e) {
-          debugPrint('Error fetching clusters: $e');
-          throw Exception(
-            'Failed to load clusters. Please check your connection.',
-          );
-        }
-
-        if (!mounted) return;
-
-        final clusters = ref.read(masterDataProvider).clusters;
-        if (clusters.isEmpty) {
-          throw Exception('No clusters were returned by the server.');
-        }
-
-        if (!mounted) return;
-        selectedCluster = await Navigator.of(context).push<Cluster>(
-          MaterialPageRoute(
-            builder: (_) => ClusterSelectionScreen(clusters: clusters),
-          ),
-        );
-        if (!mounted) return;
-      }
-
-      if (!mounted || selectedCluster == null) return;
-      try {
         final notifier = ref.read(masterDataProvider.notifier);
         notifier.setSelectedCluster(selectedCluster);
-        final db = ref.read(appDatabaseProvider);
-        await notifier.fetchRootsAndSave(db, clusterCode: selectedCluster.code);
-      } catch (e) {
-        debugPrint('Error fetching roots: $e');
-        throw Exception(
-          'Failed to load master data. Please check your connection.',
-        );
+
+        // Only download roots when local DB has none cached; users can refresh
+        // manually later from the Downloads screen.
+        final localRootsCount = await db.getRootsCount();
+        if (localRootsCount == 0) {
+          try {
+            await notifier.fetchRootsAndSave(
+              db,
+              clusterCode: selectedCluster.code,
+            );
+          } catch (e) {
+            debugPrint('Error fetching roots: $e');
+            throw Exception(
+              'Failed to load master data. Please check your connection.',
+            );
+          }
+        }
+      } else {
+        final prefs = await SharedPreferences.getInstance();
+        final onboardingCompleted =
+            prefs.getBool(OnboardingScreen.prefKeyCompleted) ?? false;
+
+        // First-time launch: show Onboarding before Cluster Selection / Login.
+        if (!onboardingCompleted) {
+          if (mounted) {
+            context.go(RouteNames.onboarding);
+          }
+          return;
+        }
+
+        // Restore previously saved cluster if available so logout/restart
+        // goes straight to LoginScreen without re-prompting or fetching routes.
+        final savedClusterCode = prefs.getString('clusterCode') ?? '';
+        final savedClusterDesc =
+            prefs.getString('clusterDescription') ?? savedClusterCode;
+
+        if (savedClusterCode.isNotEmpty) {
+          selectedCluster = Cluster(
+            code: savedClusterCode,
+            description: savedClusterDesc,
+          );
+          ref
+              .read(masterDataProvider.notifier)
+              .setSelectedCluster(selectedCluster);
+        } else {
+          try {
+            await ref.read(masterDataProvider.notifier).fetchClusters();
+          } catch (e) {
+            debugPrint('Error fetching clusters: $e');
+            throw Exception(
+              'Failed to load clusters. Please check your connection.',
+            );
+          }
+
+          if (!mounted) return;
+
+          final clusters = ref.read(masterDataProvider).clusters;
+          if (clusters.isEmpty) {
+            throw Exception('No clusters were returned by the server.');
+          }
+
+          if (!mounted) return;
+          selectedCluster = await Navigator.of(context).push<Cluster>(
+            MaterialPageRoute(
+              builder: (_) => ClusterSelectionScreen(clusters: clusters),
+            ),
+          );
+          if (!mounted || selectedCluster == null) return;
+
+          ref
+              .read(masterDataProvider.notifier)
+              .setSelectedCluster(selectedCluster);
+        }
       }
 
       // If everything succeeds, navigate
@@ -123,7 +165,13 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
         if (isAuth) {
           context.go(RouteNames.home);
         } else {
-          context.go(RouteNames.login);
+          final prefs = await SharedPreferences.getInstance();
+          final onboardingCompleted =
+              prefs.getBool(OnboardingScreen.prefKeyCompleted) ?? false;
+          if (!mounted) return;
+          context.go(
+            onboardingCompleted ? RouteNames.login : RouteNames.onboarding,
+          );
         }
       }
     } catch (e) {

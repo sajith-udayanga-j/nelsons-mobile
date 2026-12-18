@@ -28,6 +28,11 @@ class ArrearsDao extends DatabaseAccessor<AppDatabase> with _$ArrearsDaoMixin {
     }
 
     switch (paymentFilter) {
+      case PaymentFilter.pending:
+        conditions.add(
+          '(CAST(COALESCE(NULLIF(a.balance, \'\'), \'0\') AS REAL) - COALESCE(r.total_paid, 0.0)) > 0',
+        );
+        break;
       case PaymentFilter.paid:
         conditions.add(
           '(CAST(COALESCE(NULLIF(a.balance, \'\'), \'0\') AS REAL) - COALESCE(r.total_paid, 0.0)) <= 0',

@@ -4,6 +4,7 @@ import 'package:mobile_sales_app/business_logic/models/bank_data.dart';
 import 'package:mobile_sales_app/business_logic/models/customer.dart' as model;
 import 'package:mobile_sales_app/business_logic/models/item.dart' as model;
 import 'package:mobile_sales_app/business_logic/models/item_free.dart';
+import 'package:mobile_sales_app/business_logic/models/main_category.dart';
 import 'package:mobile_sales_app/business_logic/models/receipt.dart';
 import 'package:mobile_sales_app/business_logic/models/root.dart' as model;
 import 'package:mobile_sales_app/core/constants/app_constants.dart';
@@ -27,6 +28,7 @@ import 'package:mobile_sales_app/core/database/tables/item_free.dart';
 import 'package:mobile_sales_app/core/database/tables/item_movement.dart';
 import 'package:mobile_sales_app/core/database/tables/item_table.dart';
 import 'package:mobile_sales_app/core/database/tables/location_data_table.dart';
+import 'package:mobile_sales_app/core/database/tables/main_category_table.dart';
 import 'package:mobile_sales_app/core/database/tables/operator.dart';
 import 'package:mobile_sales_app/core/database/tables/receipt.dart';
 import 'package:mobile_sales_app/core/database/tables/receipt_history.dart';
@@ -131,6 +133,7 @@ class ItemWithAvailableQty {
     TReturnDetail,
     Company,
     ReturnReasonTable,
+    MainCategoryTable,
   ],
   daos: [
     CompanyDao,
@@ -148,7 +151,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -166,8 +169,71 @@ class AppDatabase extends _$AppDatabase {
       if (from < 5) {
         await m.createTable(returnReasonTable);
       }
+      if (from < 6) {
+        await m.addColumn(itemTable, itemTable.itemId);
+      }
+      if (from < 7) {
+        await m.addColumn(tSLSalesDetail, tSLSalesDetail.discount);
+        await m.addColumn(tSLSalesDetail, tSLSalesDetail.disAmount);
+      }
+      if (from < 8) {
+        await customStatement('''
+          DELETE FROM item
+          WHERE item_id IS NOT NULL
+            AND index_no NOT IN (
+              SELECT MAX(index_no) FROM item WHERE item_id IS NOT NULL GROUP BY item_id
+            )
+        ''');
+        await customStatement(
+          'CREATE UNIQUE INDEX IF NOT EXISTS idx_item_item_id_unique ON item(item_id)',
+        );
+      }
+      if (from < 9) {
+        await m.addColumn(itemTable, itemTable.mainCategoryId);
+        await m.addColumn(itemTable, itemTable.mainCategoryCode);
+        await m.createTable(mainCategoryTable);
+      }
     },
   );
+
+  Future<void> replaceMainCategories(List<MainCategory> categories) async {
+    await transaction(() async {
+      await delete(mainCategoryTable).go();
+      if (categories.isEmpty) return;
+      await batch((b) {
+        b.insertAll(
+          mainCategoryTable,
+          categories
+              .map(
+                (c) => MainCategoryTableCompanion(
+                  id: Value(c.id),
+                  code: Value(c.code),
+                  description: Value(c.description),
+                  departmentId: Value(c.departmentId),
+                ),
+              )
+              .toList(),
+          mode: InsertMode.insertOrReplace,
+        );
+      });
+    });
+  }
+
+  Future<List<MainCategory>> getMainCategories() async {
+    final rows =
+        await (select(mainCategoryTable)
+          ..orderBy([(t) => OrderingTerm.asc(t.description)])).get();
+    return rows
+        .map(
+          (r) => MainCategory(
+            id: r.id,
+            code: r.code,
+            description: r.description,
+            departmentId: r.departmentId,
+          ),
+        )
+        .toList();
+  }
 
   static QueryExecutor _openConnection() {
     return driftDatabase(
@@ -285,10 +351,12 @@ extension ItemDbExtension on AppDatabase {
     int limit = 50,
     int offset = 0,
     String? searchQuery,
+    int? mainCategoryId,
   }) => itemDao.getItemsWithAvailableQty(
     limit: limit,
     offset: offset,
     searchQuery: searchQuery,
+    mainCategoryId: mainCategoryId,
   );
 
   Future<ItemWithAvailableQty?> getItemWithAvailableQtyByCode(String code) =>

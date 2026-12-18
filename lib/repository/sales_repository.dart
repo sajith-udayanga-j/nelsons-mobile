@@ -27,11 +27,8 @@ class SalesRepository {
     final freeQty = await getFreeQtyForItem(item.code, newQuantity);
 
     if (existingIndex >= 0) {
-      updatedCart[existingIndex] = SalesCartItem(
-        item: updatedCart[existingIndex].item,
+      updatedCart[existingIndex] = updatedCart[existingIndex].copyWith(
         quantity: newQuantity,
-        returnQuantity: updatedCart[existingIndex].returnQuantity,
-        sellPrice: updatedCart[existingIndex].sellPrice,
         freeQty: freeQty,
       );
     } else {
@@ -91,11 +88,8 @@ class SalesRepository {
             cartItem.item.code,
             newQuantity,
           );
-          return SalesCartItem(
-            item: cartItem.item,
+          return cartItem.copyWith(
             quantity: newQuantity > 0 ? newQuantity : 0,
-            returnQuantity: cartItem.returnQuantity,
-            sellPrice: cartItem.sellPrice,
             freeQty: freeQty,
           );
         }
@@ -112,15 +106,11 @@ class SalesRepository {
   ) {
     return currentCart.map((cartItem) {
       if (cartItem.item.indexNo == indexNo) {
-        return SalesCartItem(
-          item: cartItem.item,
-          quantity: cartItem.quantity,
+        return cartItem.copyWith(
           returnQuantity:
               newReturnQuantity >= 0
                   ? newReturnQuantity
                   : 0, // Only ensure non-negative
-          sellPrice: cartItem.sellPrice,
-          freeQty: cartItem.freeQty, // Preserve freeQty
         );
       }
       return cartItem;
@@ -189,6 +179,8 @@ class SalesRepository {
           'quantity': item.quantity,
           'returnQuantity': item.returnQuantity,
           'sellPrice': item.sellPrice,
+          'discountAmount': item.discountAmount,
+          'discountPercent': item.discountPercent,
           'freeQty': item.freeQty,
           'returnReason': item.returnReason,
         }).toList(),
@@ -266,6 +258,9 @@ class SalesRepository {
         quantity: itemData['quantity'],
         returnQuantity: itemData['returnQuantity'],
         sellPrice: itemData['sellPrice'],
+        discountAmount: (itemData['discountAmount'] as num?)?.toDouble() ?? 0.0,
+        discountPercent:
+            (itemData['discountPercent'] as num?)?.toDouble() ?? 0.0,
         freeQty: freeQty,
         returnReason: itemData['returnReason'],
       );

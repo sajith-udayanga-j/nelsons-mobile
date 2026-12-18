@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile_sales_app/business_logic/providers/auth_provider.dart';
@@ -9,11 +9,13 @@ import 'package:mobile_sales_app/ui/screens/auth/login_screen.dart';
 import 'package:mobile_sales_app/ui/screens/customer/new_customer_pro.dart';
 import 'package:mobile_sales_app/ui/screens/main/add_product_screen.dart';
 import 'package:mobile_sales_app/ui/screens/main/cart_screen.dart';
-import 'package:mobile_sales_app/ui/screens/main/customer_selection.dart';
+// import 'package:mobile_sales_app/ui/screens/main/customer_selection.dart';
 import 'package:mobile_sales_app/ui/screens/main/day_end_screen.dart';
 import 'package:mobile_sales_app/ui/screens/main/downloads_screen.dart';
 import 'package:mobile_sales_app/ui/screens/main/home_screen.dart';
+import 'package:mobile_sales_app/ui/screens/main/onboarding_screen.dart';
 import 'package:mobile_sales_app/ui/screens/main/payment_screen.dart';
+import 'package:mobile_sales_app/ui/screens/main/print_history_screen.dart';
 import 'package:mobile_sales_app/ui/screens/main/customer_balances_screen.dart';
 import 'package:mobile_sales_app/ui/screens/main/customer_statement_screen.dart';
 import 'package:mobile_sales_app/ui/screens/main/receipt_list.dart'; // Add this import
@@ -25,6 +27,8 @@ import 'package:mobile_sales_app/ui/screens/main/shell_screen.dart';
 import 'package:mobile_sales_app/ui/screens/main/splash_screen.dart';
 import 'package:mobile_sales_app/ui/screens/main/start_new_date_screen.dart';
 import 'package:mobile_sales_app/ui/screens/profile/profile_screen.dart';
+import 'package:mobile_sales_app/ui/screens/settings/diagnostic_logs_screen.dart';
+import 'package:mobile_sales_app/ui/screens/settings/help_support_screen.dart';
 import 'package:mobile_sales_app/ui/screens/settings/settings_screen.dart';
 
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -54,9 +58,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
       // If not authenticated, block access to private routes
       if (!authState.isAuthenticated &&
-          state.uri.toString() != RouteNames.login &&
-          state.uri.toString() != RouteNames.activation &&
-          state.uri.toString() != RouteNames.splash) {
+          state.uri.path != RouteNames.login &&
+          state.uri.path != RouteNames.activation &&
+          state.uri.path != RouteNames.splash &&
+          state.uri.path != RouteNames.onboarding) {
         return RouteNames.login;
       }
       // Otherwise, no redirect
@@ -67,6 +72,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RouteNames.splash,
         builder: (context, state) => const SplashScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.onboarding,
+        builder: (context, state) {
+          final isReplay = state.uri.queryParameters['replay'] == 'true';
+          return OnboardingScreen(isReplay: isReplay);
+        },
       ),
       GoRoute(
         path: RouteNames.login,
@@ -91,7 +103,12 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: RouteNames.customer,
-            builder: (context, state) => const CustomerSelection(),
+            builder:
+                (context, state) => const AddProductsScreen(
+                  customerId: '',
+                  customerName: '',
+                  isEmbeddedInShell: true,
+                ),
             redirect:
                 (context, state) =>
                     ref.read(authProvider).isAuthenticated
@@ -230,6 +247,24 @@ final routerProvider = Provider<GoRouter>((ref) {
                     : RouteNames.login,
       ),
       GoRoute(
+        path: RouteNames.printHistory,
+        builder: (context, state) => const PrintHistoryScreen(),
+        redirect:
+            (context, state) =>
+                ref.read(authProvider).isAuthenticated
+                    ? null
+                    : RouteNames.login,
+      ),
+      GoRoute(
+        path: RouteNames.diagnosticLogs,
+        builder: (context, state) => const DiagnosticLogsScreen(),
+        redirect:
+            (context, state) =>
+                ref.read(authProvider).isAuthenticated
+                    ? null
+                    : RouteNames.login,
+      ),
+      GoRoute(
         path: RouteNames.addNewCustomer,
         builder: (context, state) => const NewCustomerPro(),
         redirect:
@@ -340,6 +375,15 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
           );
         },
+        redirect:
+            (context, state) =>
+                ref.read(authProvider).isAuthenticated
+                    ? null
+                    : RouteNames.login,
+      ),
+      GoRoute(
+        path: RouteNames.help,
+        builder: (context, state) => const HelpSupportScreen(),
         redirect:
             (context, state) =>
                 ref.read(authProvider).isAuthenticated

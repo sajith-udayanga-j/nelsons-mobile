@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_sales_app/business_logic/models/cart_item.dart';
 import 'package:mobile_sales_app/business_logic/models/item.dart';
 import 'package:mobile_sales_app/business_logic/providers/app_database_provider.dart';
+import 'package:mobile_sales_app/core/utils/currency_rounding.dart';
 import 'package:mobile_sales_app/repository/sales_repository.dart';
 
 final salesRepositoryProvider = Provider<SalesRepository>((ref) {
@@ -21,6 +22,7 @@ class SalesState {
   final bool isLoading;
   final String? error;
   final String? successMessage;
+  final int sessionVersion;
 
   const SalesState({
     this.cartItems = const [],
@@ -29,6 +31,7 @@ class SalesState {
     this.isLoading = false,
     this.error,
     this.successMessage,
+    this.sessionVersion = 0,
   });
 
   SalesState copyWith({
@@ -38,6 +41,7 @@ class SalesState {
     bool? isLoading,
     String? error,
     String? successMessage,
+    int? sessionVersion,
   }) {
     return SalesState(
       cartItems: cartItems ?? this.cartItems,
@@ -46,18 +50,21 @@ class SalesState {
       isLoading: isLoading ?? this.isLoading,
       error: error,
       successMessage: successMessage,
+      sessionVersion: sessionVersion ?? this.sessionVersion,
     );
   }
 
   // Computed properties
   double get grossAmount =>
-      cartItems.fold(0.0, (sum, item) => sum + item.totalAmount);
+      round2(cartItems.fold(0.0, (sum, item) => sum + item.grossAmount));
+  double get totalItemDiscount =>
+      round2(cartItems.fold(0.0, (sum, item) => sum + item.totalDiscount));
   double get totalAmount =>
-      cartItems.fold(0.0, (sum, item) => sum + item.netAmount);
+      round2(cartItems.fold(0.0, (sum, item) => sum + item.netAmount));
   double get totalReturnAmount =>
-      cartItems.fold(0.0, (sum, item) => sum + item.returnAmount);
+      round2(cartItems.fold(0.0, (sum, item) => sum + item.returnAmount));
   double get finalAmount =>
-      (totalAmount - overallDiscount).clamp(0, double.infinity);
+      round2((totalAmount - overallDiscount).clamp(0, double.infinity));
   int get totalQuantity =>
       cartItems.fold<int>(0, (sum, item) => sum + item.quantity);
   int get totalFreeQuantity =>
@@ -159,9 +166,148 @@ class SalesNotifier extends StateNotifier<SalesState> {
     _saveCartData();
   }
 
+  /// Validate whether [price] is within [item]'s permitted min..max range.
+  /// Returns `null` when valid, or a user-facing error message when invalid.
+  static String? validateItemPrice(Item item, double price) {
+    if (price <= 0) {
+      return 'Price must be greater than 0';
+    }
+    final minP = (item.minPrice * 100).round() / 100;
+    final maxP = (item.maxPrice * 100).round() / 100;
+    final rounded = (price * 100).round() / 100;
+
+    if (minP > 0 && rounded < minP) {
+      return 'Price cannot be below Rs.${minP.toStringAsFixed(2)}';
+    }
+    if (maxP > 0 && rounded > maxP) {
+      return 'Price cannot exceed Rs.${maxP.toStringAsFixed(2)}';
+    }
+    return null;
+  }
+
+  /// Validate whether an item-wise discount keeps the effective unit price
+  /// within `[item.minPrice, item.maxPrice]`.
+  /// Returns `null` when valid, or a user-facing error message when invalid.
+  static String? validateItemDiscount(
+    Item item,
+    double sellPrice, {
+    required double value,
+    required bool isPercentage,
+  }) {
+    if (value < 0) {
+      return 'Discount cannot be negative';
+    }
+    if (isPercentage && value > 100) {
+      return 'Discount percentage cannot exceed 100%';
+    }
+    if (value == 0) return null;
+
+    final discAmt = isPercentage
+        ? round2((sellPrice * value) / 100)
+        : round2(value);
+    final effectivePrice = round2(sellPrice - discAmt);
+    final minP = round2(item.minPrice);
+    final maxP = round2(item.maxPrice);
+
+    if (effectivePrice < 0) {
+      return 'Discount cannot exceed unit price (Rs.${sellPrice.toStringAsFixed(2)})';
+    }
+    if (minP > 0 && effectivePrice < minP) {
+      final maxAllowed = round2((sellPrice - minP).clamp(0.0, double.infinity));
+      return 'Discounted price (Rs.${effectivePrice.toStringAsFixed(2)}) cannot be below Min Price (Rs.${minP.toStringAsFixed(2)}). Max discount: Rs.${maxAllowed.toStringAsFixed(2)}';
+    }
+    if (maxP > 0 && effectivePrice > maxP) {
+      return 'Discounted price cannot exceed Max Price (Rs.${maxP.toStringAsFixed(2)})';
+    }
+    return null;
+  }
+
+  /// Update item-wise discount for an item already in the cart.
+  /// Returns `null` on success, or a validation error message on failure.
+  Future<String?> updateItemDiscount(
+    int indexNo, {
+    required double value,
+    required bool isPercentage,
+  }) async {
+    final index = state.cartItems.indexWhere((c) => c.item.indexNo == indexNo);
+    if (index == -1) return 'Item not found in cart';
+
+    final cartItem = state.cartItems[index];
+    final validationError = validateItemDiscount(
+      cartItem.item,
+      cartItem.sellPrice,
+      value: value,
+      isPercentage: isPercentage,
+    );
+    if (validationError != null) {
+      return validationError;
+    }
+
+    final discAmt = value == 0
+        ? 0.0
+        : (isPercentage
+            ? round2((cartItem.sellPrice * value) / 100)
+            : round2(value));
+    final discPct = value == 0
+        ? 0.0
+        : (isPercentage
+            ? round2(value)
+            : (cartItem.sellPrice > 0
+                ? round2((discAmt / cartItem.sellPrice) * 100)
+                : 0.0));
+
+    final updatedCart = List<SalesCartItem>.from(state.cartItems);
+    updatedCart[index] = cartItem.copyWith(
+      discountAmount: discAmt,
+      discountPercent: discPct,
+    );
+
+    state = state.copyWith(cartItems: updatedCart, error: null);
+    await _saveCartData();
+    return null;
+  }
+
+  /// Update unit selling price for an item already in the cart.
+  /// Returns `null` on success, or a validation error message on failure.
+  Future<String?> updateItemPrice(int indexNo, double newPrice) async {
+    final index = state.cartItems.indexWhere((c) => c.item.indexNo == indexNo);
+    if (index == -1) return 'Item not found in cart';
+
+    final cartItem = state.cartItems[index];
+    final validationError = validateItemPrice(cartItem.item, newPrice);
+    if (validationError != null) {
+      return validationError;
+    }
+
+    final rounded = (newPrice * 100).round() / 100;
+    // Keep effective unit price >= minPrice if an item discount is active.
+    var nextDiscountAmt = cartItem.discountAmount;
+    var nextDiscountPct = cartItem.discountPercent;
+    if (nextDiscountAmt > 0 && cartItem.item.minPrice > 0) {
+      final maxAllowed = round2(
+        (rounded - cartItem.item.minPrice).clamp(0.0, double.infinity),
+      );
+      if (nextDiscountAmt > maxAllowed) {
+        nextDiscountAmt = maxAllowed;
+        nextDiscountPct =
+            rounded > 0 ? round2((nextDiscountAmt / rounded) * 100) : 0.0;
+      }
+    }
+
+    final updatedCart = List<SalesCartItem>.from(state.cartItems);
+    updatedCart[index] = cartItem.copyWith(
+      sellPrice: rounded,
+      discountAmount: nextDiscountAmt,
+      discountPercent: nextDiscountPct,
+    );
+
+    state = state.copyWith(cartItems: updatedCart, error: null);
+    await _saveCartData();
+    return null;
+  }
+
   Future<void> updateItemQuantity(int indexNo, int newQuantity) async {
-    if (newQuantity < 0) {
-      // Changed from <= 0 to < 0 to allow zero quantity
+    if (newQuantity <= 0) {
       removeItemFromCart(indexNo);
       return;
     }
@@ -174,6 +320,47 @@ class SalesNotifier extends StateNotifier<SalesState> {
     
     // Auto-save cart data
     await _saveCartData();
+  }
+
+  /// Live POS auto-sync helper: adds, updates, or removes an item silently.
+  Future<void> setItemQuantityLive(
+    Item item,
+    int newQuantity, {
+    double? customPrice,
+  }) async {
+    final inCart = state.cartItems.any((c) => c.item.indexNo == item.indexNo);
+    if (newQuantity <= 0) {
+      if (inCart) {
+        removeItemFromCart(item.indexNo);
+      }
+      return;
+    }
+
+    if (!inCart) {
+      final updatedCart = await _repository.addItemToCart(
+        state.cartItems,
+        item,
+      );
+      var syncedCart = await _repository.updateCartItemQuantity(
+        updatedCart,
+        item.indexNo,
+        newQuantity,
+      );
+      if (customPrice != null && validateItemPrice(item, customPrice) == null) {
+        final rounded = (customPrice * 100).round() / 100;
+        syncedCart = syncedCart
+            .map(
+              (c) => c.item.indexNo == item.indexNo
+                  ? c.copyWith(sellPrice: rounded)
+                  : c,
+            )
+            .toList();
+      }
+      state = state.copyWith(cartItems: syncedCart, error: null);
+      await _saveCartData();
+    } else {
+      await updateItemQuantity(item.indexNo, newQuantity);
+    }
   }
 
   /// Update item return quantity with reason
@@ -268,7 +455,9 @@ class SalesNotifier extends StateNotifier<SalesState> {
       return;
     }
 
-    final clampedDiscount = newDiscount.clamp(0, state.totalAmount) as double;
+    final clampedDiscount = round2(
+      newDiscount.clamp(0, state.totalAmount).toDouble(),
+    );
 
     // Use provided discount type, or determine it based on discount amount
     String finalDiscountType;
@@ -391,6 +580,7 @@ class SalesNotifier extends StateNotifier<SalesState> {
       isLoading: false,
       error: null,
       successMessage: null,
+      sessionVersion: state.sessionVersion + 1,
     );
     
     // Clear saved cart data

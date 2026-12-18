@@ -113,6 +113,22 @@ class DayEndStatusService {
     await prefs.remove('$_keyPrefix${todayKey}_collections_$_keyTime');
   }
 
+  static const String _sessionCodeKey = 'current_session_code';
+
+  /// Returns the current persisted business session code (starts at 1).
+  static Future<int> getCurrentSessionCode() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getInt(_sessionCodeKey) ?? 1;
+  }
+
+  /// Increments and persists the business session code.
+  static Future<int> incrementSessionCode() async {
+    final prefs = await SharedPreferences.getInstance();
+    final next = (prefs.getInt(_sessionCodeKey) ?? 1) + 1;
+    await prefs.setInt(_sessionCodeKey, next);
+    return next;
+  }
+
   /// Start a new business day - clears day-end status and download statuses
   static Future<void> startNewBusinessDay() async {
     // Clear today's day-end completion status
@@ -120,6 +136,9 @@ class DayEndStatusService {
 
     // Reset all download statuses to allow fresh downloads
     await resetAllDownloadStatuses();
+
+    // Advance persistent session code for the new business day
+    await incrementSessionCode();
   }
 
   /// Reset all download statuses when day end is completed

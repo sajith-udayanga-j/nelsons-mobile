@@ -13,25 +13,44 @@ class ItemDao extends DatabaseAccessor<AppDatabase> with _$ItemDaoMixin {
   ItemDao(super.db);
 
   Future<void> insertItems(List<model.Item> items) async {
+    // Deduplicate incoming items by itemId (fallback to code), keeping the latest row.
+    final dedupedMap = <String, model.Item>{};
+    for (final item in items) {
+      final key = item.itemId != null ? 'id:${item.itemId}' : 'code:${item.code}';
+      dedupedMap[key] = item;
+    }
+    final uniqueItems = dedupedMap.values.toList();
+
     await transaction(() async {
-      // ItemTable uses an autoIncrement indexNo without a unique constraint on code,
-      // so replace existing rows for incoming codes atomically to prevent duplicates.
-      final codes = items.map((e) => e.code).toSet().toList();
+      const chunkSize = 500;
+      final codes = uniqueItems.map((e) => e.code).toSet().toList();
       if (codes.isNotEmpty) {
-        const chunkSize = 500;
         for (var i = 0; i < codes.length; i += chunkSize) {
-          final end = (i + chunkSize < codes.length) ? i + chunkSize : codes.length;
+          final end =
+              (i + chunkSize < codes.length) ? i + chunkSize : codes.length;
           await (delete(itemTable)
             ..where((tbl) => tbl.code.isIn(codes.sublist(i, end)))).go();
+        }
+      }
+
+      final itemIds =
+          uniqueItems.map((e) => e.itemId).whereType<int>().toSet().toList();
+      if (itemIds.isNotEmpty) {
+        for (var i = 0; i < itemIds.length; i += chunkSize) {
+          final end =
+              (i + chunkSize < itemIds.length) ? i + chunkSize : itemIds.length;
+          await (delete(itemTable)
+            ..where((tbl) => tbl.itemId.isIn(itemIds.sublist(i, end)))).go();
         }
       }
 
       await batch((batch) {
         batch.insertAll(
           itemTable,
-          items
+          uniqueItems
               .map(
                 (i) => ItemTableCompanion(
+                  itemId: Value(i.itemId),
                   code: Value(i.code),
                   name: Value(i.name),
                   model: Value(i.model),
@@ -43,9 +62,12 @@ class ItemDao extends DatabaseAccessor<AppDatabase> with _$ItemDaoMixin {
                   cl: Value(i.cluster),
                   bc: Value(i.branch),
                   qty: Value(i.qty),
+                  mainCategoryId: Value(i.mainCategoryId),
+                  mainCategoryCode: Value(i.mainCategoryCode),
                 ),
               )
               .toList(),
+          mode: InsertMode.insertOrReplace,
         );
       });
     });
@@ -55,6 +77,7 @@ class ItemDao extends DatabaseAccessor<AppDatabase> with _$ItemDaoMixin {
     int limit = 50,
     int offset = 0,
     String? searchQuery,
+    int? mainCategoryId,
   }) async {
     var query = select(itemTable);
 
@@ -67,12 +90,15 @@ class ItemDao extends DatabaseAccessor<AppDatabase> with _$ItemDaoMixin {
                 tbl.model.contains(searchQuery),
           );
     }
+    if (mainCategoryId != null) {
+      query = query..where((tbl) => tbl.mainCategoryId.equals(mainCategoryId));
+    }
 
     query = query..limit(limit, offset: offset);
     return query.get();
   }
 
-  Future<int> getItemsCount({String? searchQuery}) async {
+  Future<int> getItemsCount({String? searchQuery, int? mainCategoryId}) async {
     var query = selectOnly(itemTable)..addColumns([itemTable.code.count()]);
 
     if (searchQuery != null && searchQuery.isNotEmpty) {
@@ -82,6 +108,10 @@ class ItemDao extends DatabaseAccessor<AppDatabase> with _$ItemDaoMixin {
                 itemTable.code.contains(searchQuery) |
                 itemTable.model.contains(searchQuery),
           );
+    }
+    if (mainCategoryId != null) {
+      query =
+          query..where(itemTable.mainCategoryId.equals(mainCategoryId));
     }
 
     final result = await query.getSingle();
@@ -103,11 +133,13 @@ class ItemDao extends DatabaseAccessor<AppDatabase> with _$ItemDaoMixin {
     int limit = 50,
     int offset = 0,
     String? searchQuery,
+    int? mainCategoryId,
   }) async {
     final items = await getItems(
       limit: limit,
       offset: offset,
       searchQuery: searchQuery,
+      mainCategoryId: mainCategoryId,
     );
 
     if (items.isEmpty) {

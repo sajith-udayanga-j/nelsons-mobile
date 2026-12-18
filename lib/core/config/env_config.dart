@@ -8,7 +8,8 @@ class EnvConfig {
   /// `--dart-define=API_BASE_URL=https://api.example.com`
   static const String apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://192.168.1.112:8000',
+    // defaultValue: 'http://192.168.1.108:8000',
+    defaultValue: 'http://192.168.1.132/nelson/backend',
   );
 
   /// API path prefix. Override via `--dart-define=API_PROJECT_PATH=/mobile/`.

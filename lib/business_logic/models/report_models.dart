@@ -6,6 +6,8 @@ class SalesSummaryData {
   final double totalCheque;
   final int invoiceCount;
   final List<ProductSalesItem> topProducts;
+  final List<CustomerSalesSummary> customerSummaries;
+  final List<CustomerFilterOption> availableCustomers;
 
   SalesSummaryData({
     required this.date,
@@ -15,6 +17,40 @@ class SalesSummaryData {
     required this.totalCheque,
     required this.invoiceCount,
     required this.topProducts,
+    this.customerSummaries = const [],
+    this.availableCustomers = const [],
+  });
+}
+
+class CustomerFilterOption {
+  final String code;
+  final String name;
+
+  const CustomerFilterOption({
+    required this.code,
+    required this.name,
+  });
+}
+
+class CustomerSalesSummary {
+  final String customerCode;
+  final String customerName;
+  final int invoiceCount;
+  final double totalSales;
+  final double totalCash;
+  final double totalCredit;
+  final double totalCheque;
+  final List<ProductSalesItem> items;
+
+  const CustomerSalesSummary({
+    required this.customerCode,
+    required this.customerName,
+    required this.invoiceCount,
+    required this.totalSales,
+    required this.totalCash,
+    required this.totalCredit,
+    required this.totalCheque,
+    this.items = const [],
   });
 }
 
@@ -22,12 +58,14 @@ class ProductSalesItem {
   final String productName;
   final String productCode;
   final int quantitySold;
+  final int freeQty;
   final double totalAmount;
 
   ProductSalesItem({
     required this.productName,
     required this.productCode,
     required this.quantitySold,
+    this.freeQty = 0,
     required this.totalAmount,
   });
 }

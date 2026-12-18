@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mobile_sales_app/business_logic/providers/master_data_provider.dart';
 import 'package:mobile_sales_app/repository/mobile_activation_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class MobileActivationState {
   final String macAddress;
@@ -39,8 +41,9 @@ class MobileActivationState {
 
 class MobileActivationNotifier extends StateNotifier<MobileActivationState> {
   final MobileActivationRepository _repository = MobileActivationRepository();
+  final Ref _ref;
 
-  MobileActivationNotifier() : super(MobileActivationState());
+  MobileActivationNotifier(this._ref) : super(MobileActivationState());
 
   Future<void> loadDeviceInfo() async {
     state = state.copyWith(isLoading: true);
@@ -69,6 +72,18 @@ class MobileActivationNotifier extends StateNotifier<MobileActivationState> {
     );
 
     try {
+      final prefs = await SharedPreferences.getInstance();
+      final clusterCode =
+          _ref.read(masterDataProvider).selectedCluster?.code ??
+          prefs.getString('clusterCode') ??
+          '';
+
+      if (clusterCode.isEmpty) {
+        throw Exception(
+          'No cluster selected. Please restart the app and select a cluster.',
+        );
+      }
+
       final macAddress = await _repository.generateUniqueDeviceId();
       final phoneModel = await _repository.getPhoneModel();
 
@@ -77,6 +92,7 @@ class MobileActivationNotifier extends StateNotifier<MobileActivationState> {
         macAddress: macAddress,
         name: name,
         mobileNumber: mobileNumber,
+        clusterCode: clusterCode,
       );
 
       state = state.copyWith(
@@ -96,5 +112,5 @@ class MobileActivationNotifier extends StateNotifier<MobileActivationState> {
 
 final mobileActivationProvider =
     StateNotifierProvider<MobileActivationNotifier, MobileActivationState>(
-      (ref) => MobileActivationNotifier(),
+      (ref) => MobileActivationNotifier(ref),
     );

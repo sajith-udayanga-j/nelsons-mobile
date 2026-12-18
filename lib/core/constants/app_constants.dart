@@ -47,6 +47,7 @@ enum ReportType {
 }
 
 enum PaymentFilter {
+  pending,
   all,
   paid,
   notPaid,

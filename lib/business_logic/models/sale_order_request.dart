@@ -3,12 +3,22 @@ class SaleOrderDetailRequest {
   final String code;
   final String itemName;
   final int batchNo;
+  final num qty;
+  final num foc;
+  final double? salePrice;
+  final double discountAmount;
+  final double discountPercent;
 
   const SaleOrderDetailRequest({
     required this.itemId,
     required this.code,
     required this.itemName,
     required this.batchNo,
+    required this.qty,
+    this.foc = 0,
+    this.salePrice,
+    this.discountAmount = 0.0,
+    this.discountPercent = 0.0,
   });
 
   Map<String, dynamic> toJson() => {
@@ -16,6 +26,11 @@ class SaleOrderDetailRequest {
         'code': code,
         'item_name': itemName,
         'batch_no': batchNo,
+        'qty': qty,
+        'foc': foc,
+        if (salePrice != null) 'sale_price': salePrice,
+        'discount_amount': discountAmount,
+        'discount_percent': discountPercent,
       };
 }
 
@@ -25,6 +40,7 @@ class SaleOrderRequest {
   final String branch;
   final int nno;
   final bool isCreditSale;
+  final bool isMobileSale;
   final String storeCode;
   final int storeId;
   final String? storeName;
@@ -48,6 +64,7 @@ class SaleOrderRequest {
     required this.branch,
     required this.nno,
     required this.isCreditSale,
+    this.isMobileSale = true,
     required this.storeCode,
     required this.storeId,
     required this.storeName,
@@ -72,6 +89,7 @@ class SaleOrderRequest {
         'bc': branch,
         'nno': nno,
         'is_credit_sale': isCreditSale,
+        'is_mobile_sale': isMobileSale,
         'store_code': storeCode,
         'store_id': storeId,
         'store_name': storeName,

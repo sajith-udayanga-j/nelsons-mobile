@@ -93,8 +93,8 @@ class ReportsRepository {
     }
   }
 
-  /// Get current stock in hand using item movement logic
-  Future<List<StockInHandData>> getStockInHand() async {
+  /// Get current stock in hand using item movement logic, optionally filtered by store.
+  Future<List<StockInHandData>> getStockInHand({String? storeCode}) async {
     try {
       // Get all items with available quantity (uses item movement logic)
       final itemsWithQty = await _database.getItemsWithAvailableQty(
@@ -106,8 +106,12 @@ class ReportsRepository {
 
       for (final itemData in itemsWithQty) {
         final item = itemData.item;
-        final availableQty =
-            itemData.availableQty; // <-- This is the calculated available stock
+        if (storeCode != null &&
+            storeCode.isNotEmpty &&
+            item.storeCode != storeCode) {
+          continue;
+        }
+        final availableQty = itemData.availableQty;
 
         // Calculate stock value using available quantity
         final stockValue = availableQty * (item.maxPrice ?? item.minPrice ?? 0);
@@ -116,7 +120,7 @@ class ReportsRepository {
           StockInHandData(
             productName: item.name,
             productCode: item.code,
-            currentStock: availableQty, // <-- Use availableQty, not item.qty
+            currentStock: availableQty,
             unitPrice: item.maxPrice ?? item.minPrice ?? 0,
             stockValue: stockValue.toDouble(),
             category: item.model ?? 'General',
@@ -133,6 +137,197 @@ class ReportsRepository {
       rethrow;
     }
   }
+
+  /// Returns available stores from m_store and distinct item store codes.
+  Future<List<({String code, String name})>> getAvailableStores() async {
+    final storeMap = <String, String>{};
+    final stores = await _database.select(_database.store).get();
+    for (final s in stores) {
+      if (s.code.isNotEmpty) {
+        storeMap[s.code] =
+            (s.description != null && s.description!.trim().isNotEmpty)
+                ? s.description!.trim()
+                : s.code;
+      }
+    }
+
+    final items = await _database.select(_database.itemTable).get();
+    for (final item in items) {
+      final code = item.storeCode?.trim() ?? '';
+      if (code.isNotEmpty && !storeMap.containsKey(code)) {
+        storeMap[code] = code;
+      }
+    }
+
+    final list =
+        storeMap.entries
+            .map((e) => (code: e.key, name: e.value))
+            .toList()
+          ..sort((a, b) => a.name.compareTo(b.name));
+    return list;
+  }
+
+  /// Get aggregated sales summary across a date range, optionally filtered by customer.
+  Future<SalesSummaryData> getSalesSummaryFiltered({
+    required DateTime startDate,
+    required DateTime endDate,
+    String? customerCode,
+  }) async {
+    final startStr = _fmtDate(startDate);
+    final endStr = _fmtDate(endDate);
+
+    // Fetch all sales within date range (inclusive YYYY-MM-DD comparison)
+    final allSalesInRange =
+        await (_database.select(_database.tSLSum)..where(
+          (tbl) =>
+              tbl.slDate.isBiggerOrEqualValue(startStr) &
+              tbl.slDate.isSmallerOrEqualValue(endStr),
+        )).get();
+
+    // Load customer names map once
+    final customers = await _database.select(_database.customer).get();
+    final customerNames = <String, String>{
+      for (final c in customers) c.code: c.name,
+    };
+
+    // Build available customer filter options from all sales in the range
+    final availableCustomerMap = <String, String>{};
+    for (final s in allSalesInRange) {
+      availableCustomerMap.putIfAbsent(
+        s.customerCode,
+        () => customerNames[s.customerCode] ?? s.customerCode,
+      );
+    }
+    final availableCustomers =
+        availableCustomerMap.entries
+            .map((e) => CustomerFilterOption(code: e.key, name: e.value))
+            .toList()
+          ..sort((a, b) => a.name.compareTo(b.name));
+
+    // Apply optional customer filter
+    final filteredSales =
+        (customerCode == null || customerCode.isEmpty)
+            ? allSalesInRange
+            : allSalesInRange
+                .where((s) => s.customerCode == customerCode)
+                .toList();
+
+    final slNos = filteredSales.map((s) => s.slNo).toSet();
+    final slNoToCustomer = <String, String>{
+      for (final s in filteredSales) s.slNo: s.customerCode,
+    };
+
+    double totalSales = 0;
+    double totalCash = 0;
+    double totalCredit = 0;
+    double totalCheque = 0;
+
+    final custTotals = <String, ({
+      int count,
+      double total,
+      double cash,
+      double credit,
+      double cheque,
+    })>{};
+
+    for (final s in filteredSales) {
+      final cash = s.cashAmount ?? 0;
+      final credit = s.creditAmount ?? 0;
+      final cheque = s.chqAmount ?? 0;
+
+      totalSales += s.netAmount;
+      totalCash += cash;
+      totalCredit += credit;
+      totalCheque += cheque;
+
+      final prev = custTotals[s.customerCode];
+      custTotals[s.customerCode] = (
+        count: (prev?.count ?? 0) + 1,
+        total: (prev?.total ?? 0) + s.netAmount,
+        cash: (prev?.cash ?? 0) + cash,
+        credit: (prev?.credit ?? 0) + credit,
+        cheque: (prev?.cheque ?? 0) + cheque,
+      );
+    }
+
+    // Aggregate item-level details globally and per customer
+    final productMap = <String, ProductSalesItem>{};
+    final custProductMap = <String, Map<String, ProductSalesItem>>{};
+
+    if (slNos.isNotEmpty) {
+      final details =
+          await (_database.select(_database.tSLSalesDetail)
+            ..where((tbl) => tbl.slNo.isIn(slNos))).get();
+
+      for (final d in details) {
+        final qty = (d.qty ?? 0).toInt();
+        final freeQty = (d.freeQty ?? 0).toInt();
+        final amount = (d.qty ?? 0) * (d.salesPrice ?? 0);
+        final desc = d.description ?? d.itemCode;
+
+        final existing = productMap[d.itemCode];
+        productMap[d.itemCode] = ProductSalesItem(
+          productName: existing?.productName ?? desc,
+          productCode: d.itemCode,
+          quantitySold: (existing?.quantitySold ?? 0) + qty,
+          freeQty: (existing?.freeQty ?? 0) + freeQty,
+          totalAmount: (existing?.totalAmount ?? 0) + amount,
+        );
+
+        final cCode = slNoToCustomer[d.slNo];
+        if (cCode != null) {
+          final cMap = custProductMap.putIfAbsent(cCode, () => {});
+          final cExisting = cMap[d.itemCode];
+          cMap[d.itemCode] = ProductSalesItem(
+            productName: cExisting?.productName ?? desc,
+            productCode: d.itemCode,
+            quantitySold: (cExisting?.quantitySold ?? 0) + qty,
+            freeQty: (cExisting?.freeQty ?? 0) + freeQty,
+            totalAmount: (cExisting?.totalAmount ?? 0) + amount,
+          );
+        }
+      }
+    }
+
+    final topProducts =
+        productMap.values.toList()
+          ..sort((a, b) => b.totalAmount.compareTo(a.totalAmount));
+
+    final customerSummaries =
+        custTotals.entries.map((entry) {
+            final cItems =
+                (custProductMap[entry.key]?.values.toList() ?? [])
+                  ..sort((a, b) => b.totalAmount.compareTo(a.totalAmount));
+            return CustomerSalesSummary(
+              customerCode: entry.key,
+              customerName: customerNames[entry.key] ?? entry.key,
+              invoiceCount: entry.value.count,
+              totalSales: entry.value.total,
+              totalCash: entry.value.cash,
+              totalCredit: entry.value.credit,
+              totalCheque: entry.value.cheque,
+              items: cItems,
+            );
+          }).toList()
+          ..sort((a, b) => b.totalSales.compareTo(a.totalSales));
+
+    final label = startStr == endStr ? startStr : '$startStr to $endStr';
+
+    return SalesSummaryData(
+      date: label,
+      totalSales: totalSales,
+      totalCash: totalCash,
+      totalCredit: totalCredit,
+      totalCheque: totalCheque,
+      invoiceCount: filteredSales.length,
+      topProducts: topProducts,
+      customerSummaries: customerSummaries,
+      availableCustomers: availableCustomers,
+    );
+  }
+
+  String _fmtDate(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   /// Get sales summary for date range
   Future<List<SalesSummaryData>> getSalesSummaryRange({

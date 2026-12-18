@@ -1,5 +1,6 @@
 class RouteNames {
   static const String splash = '/splash';
+  static const String onboarding = '/onboarding';
   static const String login = '/login';
   static const String home = '/home';
   static const String customer = '/customer';
@@ -19,6 +20,9 @@ class RouteNames {
   static const String collection = '/collection';
   static const String receiptPayment = '/receipt-payment';
   static const String settings = '/settings';
+  static const String help = '/help';
+  static const String printHistory = '/print-history';
+  static const String diagnosticLogs = '/diagnostic-logs';
   static const String addNewCustomer = '/add-new-customer';
   static const String customerBalances = '/customer-balances';
   static const String customerStatement = '/customer-statement';

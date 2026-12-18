@@ -1,6 +1,9 @@
 import 'package:mobile_sales_app/business_logic/providers/sales_provider.dart';
 import 'package:mobile_sales_app/business_logic/models/sale_order_request.dart';
+import 'package:mobile_sales_app/business_logic/models/stock_check_result.dart';
 import 'package:mobile_sales_app/core/database/app_database.dart';
+import 'package:mobile_sales_app/core/services/number_generator_service.dart';
+import 'package:mobile_sales_app/core/utils/currency_rounding.dart';
 import 'package:mobile_sales_app/data/remote/sales_order_remote_data_source.dart';
 import 'package:drift/drift.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,6 +14,52 @@ class SaleOrderRepository {
 
   SaleOrderRepository(this.db, {SalesOrderRemoteDataSource? remote})
     : remote = remote ?? ApiSalesOrderRemoteDataSource();
+
+  /// Checks live backend stock for all positive-quantity items in [salesState].
+  Future<StockCheckResult> checkOrderStock({
+    required SalesState salesState,
+  }) async {
+    final details =
+        salesState.cartItems
+            .where((c) => c.quantity > 0 || c.freeQty > 0)
+            .map(
+              (c) => {
+                'item_id': c.item.itemId ?? c.item.indexNo,
+                'code': c.item.code,
+                'qty': c.quantity,
+                'foc': c.freeQty,
+              },
+            )
+            .toList();
+
+    if (details.isEmpty) {
+      return const StockCheckResult(
+        available: true,
+        message: 'No positive quantities to check.',
+      );
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    final username = prefs.getString('username') ?? '';
+    final user = await db.getCurrentUserLogin(username);
+    if (user == null) {
+      throw Exception('Logged-in user details were not found');
+    }
+
+    final stores = await db.getStores();
+    if (stores.isEmpty) {
+      throw Exception('Store details were not found');
+    }
+    final store = stores.first;
+
+    return remote.checkItemStock(
+      cluster: user.cluster ?? '',
+      branch: user.branch ?? '',
+      storeCode: store.code,
+      storeId: int.tryParse(store.code) ?? 0,
+      details: details,
+    );
+  }
 
   Future<String> saveOrderLocally({
     required SalesState salesState,
@@ -25,7 +74,7 @@ class SaleOrderRepository {
     if (stores.isEmpty) throw Exception('Store details were not found');
 
     final now = DateTime.now();
-    final slNo = now.microsecondsSinceEpoch.toString();
+    final slNo = await NumberGeneratorService(db).generateSalesNumber();
     final date =
         '${now.year.toString().padLeft(4, '0')}-'
         '${now.month.toString().padLeft(2, '0')}-'
@@ -39,9 +88,11 @@ class SaleOrderRepository {
               slNo: Value(slNo),
               slDate: Value(date),
               invNo: Value(''),
-              totAmount: Value(salesState.grossAmount),
-              netAmount: Value(salesState.finalAmount),
-              discountAmount: Value(salesState.overallDiscount),
+              totAmount: Value(round2(salesState.grossAmount)),
+              netAmount: Value(round2(salesState.finalAmount)),
+              discountAmount: Value(
+                round2(salesState.totalItemDiscount + salesState.overallDiscount),
+              ),
               customerCode: Value(customerCode),
               status: const Value('Active'),
               isUpload: const Value(false),
@@ -65,6 +116,8 @@ class SaleOrderRepository {
                   batchNo: Value(cartItem.item.batchNo),
                   salesPrice: Value(cartItem.sellPrice),
                   maxPrice: Value(cartItem.item.maxPrice),
+                  discount: Value(cartItem.discountPercent),
+                  disAmount: Value(cartItem.discountAmount),
                   qty: Value(cartItem.quantity.toDouble()),
                   status: const Value('Active'),
                   isUpload: const Value(false),
@@ -133,18 +186,25 @@ class SaleOrderRepository {
       salesmanCode: user.code,
       salesmanId: salesmanId,
       salesmanName: user.username,
-      grossAmount: salesState.grossAmount,
-      discountAmount: salesState.overallDiscount,
-      netAmount: salesState.finalAmount,
+      grossAmount: round2(salesState.grossAmount),
+      discountAmount: round2(
+        salesState.totalItemDiscount + salesState.overallDiscount,
+      ),
+      netAmount: round2(salesState.finalAmount),
       totalCostPrice: 0,
       details:
           salesState.cartItems
               .map(
                 (cartItem) => SaleOrderDetailRequest(
-                  itemId: cartItem.item.indexNo,
+                  itemId: cartItem.item.itemId ?? cartItem.item.indexNo,
                   code: cartItem.item.code,
                   itemName: cartItem.item.name,
                   batchNo: int.tryParse(cartItem.item.batchNo) ?? 0,
+                  qty: cartItem.quantity,
+                  foc: cartItem.freeQty,
+                  salePrice: cartItem.sellPrice,
+                  discountAmount: cartItem.discountAmount,
+                  discountPercent: cartItem.discountPercent,
                 ),
               )
               .toList(),
@@ -186,10 +246,15 @@ class SaleOrderRepository {
         for (final item in items) {
           final localItem = await db.getItemByCode(item.itemCode);
           details.add({
-            'item_id': localItem?.indexNo ?? 0,
+            'item_id': localItem?.itemId ?? localItem?.indexNo ?? 0,
             'code': item.itemCode,
             'item_name': item.description ?? '',
             'batch_no': int.tryParse(item.batchNo ?? '') ?? 0,
+            'qty': item.qty ?? 0,
+            'foc': item.freeQty ?? 0,
+            'sale_price': item.salesPrice,
+            'discount_amount': item.disAmount ?? 0.0,
+            'discount_percent': item.discount ?? 0.0,
           });
         }
 
@@ -222,6 +287,15 @@ class SaleOrderRepository {
                       code: detail['code'] as String,
                       itemName: detail['item_name'] as String,
                       batchNo: detail['batch_no'] as int,
+                      qty: detail['qty'] as num,
+                      foc: detail['foc'] as num,
+                      salePrice: detail['sale_price'] as double?,
+                      discountAmount:
+                          (detail['discount_amount'] as num?)?.toDouble() ??
+                          0.0,
+                      discountPercent:
+                          (detail['discount_percent'] as num?)?.toDouble() ??
+                          0.0,
                     ),
                   )
                   .toList(),

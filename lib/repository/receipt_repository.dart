@@ -2,7 +2,9 @@ import 'package:drift/drift.dart';
 import 'package:logger/logger.dart';
 import 'package:mobile_sales_app/business_logic/models/cheque_details.dart';
 import 'package:mobile_sales_app/core/database/app_database.dart';
+import 'package:mobile_sales_app/core/services/day_end_status_service.dart';
 import 'package:mobile_sales_app/core/services/number_generator_service.dart';
+import 'package:mobile_sales_app/core/utils/currency_rounding.dart';
 import 'package:mobile_sales_app/business_logic/models/sale_receipt_request.dart';
 import 'package:mobile_sales_app/data/remote/sales_receipt_remote_data_source.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -34,6 +36,7 @@ class ReceiptRepository {
         // Generate receipt number and nno using NumberGeneratorService
         final receiptNo = await _numberGenerator.generateReceiptNumber();
         final nno = await _numberGenerator.generateReceiptNno();
+        final sessionCode = await DayEndStatusService.getCurrentSessionCode();
         final now = DateTime.now();
 
         // Determine payment type - CASH, CHEQUE, or MIXED
@@ -78,20 +81,22 @@ class ReceiptRepository {
                 time: Value(
                   '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
                 ),
-                sesCode: Value(1), // Default session code
+                sesCode: Value(sessionCode),
                 agreementNo: Value(mobRef),
                 customerId: Value(customerId),
-                amount: Value(outstandingAmount), // Original outstanding amount
-                paidAmount: Value(paidAmount), // Actual paid amount (flexible)
+                amount: Value(round2(outstandingAmount)), // Original outstanding amount
+                paidAmount: Value(round2(paidAmount)), // Actual paid amount (flexible)
                 payType: Value(payType), // CASH, CHEQUE, or MIXED
                 chequeAmount: Value(
-                  cheques.fold<double>(
-                    0.0,
-                    (sum, cheque) => sum + (cheque.amount),
+                  round2(
+                    cheques.fold<double>(
+                      0.0,
+                      (sum, cheque) => sum + (cheque.amount),
+                    ),
                   ),
                 ), // Total cheque amount cheques.fold<double>(0.0, (sum, cheque) => sum + (cheque.amount ?? 0.0))
 
-                cashAmount: Value(cashAmount), // Cash amount
+                cashAmount: Value(round2(cashAmount)), // Cash amount
                 latitude: Value(
                   latitude.toString(),
                 ), // TODO: Add GPS coordinates if needed
@@ -121,7 +126,7 @@ class ReceiptRepository {
                     chqDate: Value(
                       cheque.chequeDate?.toIso8601String().split('T')[0] ?? '',
                     ),
-                    amount: Value(cheque.amount),
+                    amount: Value(round2(cheque.amount)),
                     type: Value(cheque.type ?? ''),
                     isUpload: Value(false),
                   ),

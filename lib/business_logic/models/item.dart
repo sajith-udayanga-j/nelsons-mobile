@@ -1,5 +1,6 @@
 class Item {
   final int indexNo;
+  final int? itemId;
   final String code;
   final String name;
   final String? model;
@@ -12,9 +13,12 @@ class Item {
   final String branch;
   final int qty;
   final int availableQty;
+  final int? mainCategoryId;
+  final String? mainCategoryCode;
 
   Item({
     required this.indexNo,
+    this.itemId,
     required this.code,
     required this.name,
     this.model,
@@ -27,12 +31,21 @@ class Item {
     required this.branch,
     required this.qty,
     int? availableQty,
+    this.mainCategoryId,
+    this.mainCategoryCode,
   }) : availableQty = availableQty ?? qty;
 
   factory Item.fromJson(Map<String, dynamic> json) {
+    final parsedItemId =
+        json['item_id'] != null ? _parseInt(json['item_id']) : null;
     return Item(
       indexNo: _parseInt(json['index_no'] ?? json['item_id']),
+      itemId: parsedItemId,
       code: json['code']?.toString() ?? '',
+      mainCategoryId: json['main_category_id'] != null
+          ? _parseInt(json['main_category_id'])
+          : null,
+      mainCategoryCode: json['main_category_code']?.toString(),
       name: json['name']?.toString() ?? '',
       model: json['model']?.toString(),
       minPrice: _parseDouble(json['min_price']),

@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:logger/logger.dart';
 import 'package:mobile_sales_app/core/config/env_config.dart';
+import 'package:mobile_sales_app/core/services/app_diagnostic_logger.dart';
 import 'package:mobile_sales_app/core/services/token_storage.dart';
 
 /// Typed exception thrown by [ApiService] for HTTP, network, and API errors.
@@ -37,6 +38,7 @@ class ApiService {
   String get getClients => '$baseUrl${project}get-clients';
   String get getCustomers => '$baseUrl${project}get-customers';
   String get getItems => '$baseUrl${project}get-sale-items';
+  String get getMainCategories => '$baseUrl${project}get-main-categories';
   String get activateMobile => '$baseUrl${project}activate-mobile';
   String get dayEndSales => '$baseUrl${project}dayendSales';
   String get dayEndCollections => '$baseUrl${project}dayendcollection';
@@ -44,6 +46,7 @@ class ApiService {
   String get customerVisit => '$baseUrl${project}SaveVisit';
   String get getBanks => '$baseUrl${project}get-bank-details';
   String get saveSaleOrders => '$baseUrl${project}save-sale-orders';
+  String get checkItemStock => '$baseUrl${project}check-item-stock';
   String get getCompanies => '$baseUrl${project}get-companies';
   String get saveSaleReceipts => '$baseUrl${project}save-sale-receipts';
   String get getReturnReasons => '$baseUrl${project}get-return-reasons';
@@ -98,7 +101,7 @@ class ApiService {
 
     if (kDebugMode) {
       _dio.interceptors.add(
-        LogInterceptor(requestBody: false, responseBody: false),
+        LogInterceptor(requestBody: true, responseBody: true, error: true),
       );
     }
   }
@@ -227,6 +230,12 @@ class ApiService {
 
   Never _handleError(DioException e) {
     _logger.e('API Error (${e.response?.statusCode}): ${e.message}');
+    AppDiagnosticLogger.instance.logError(
+      'API',
+      '${e.requestOptions.method} ${e.requestOptions.path} -> HTTP ${e.response?.statusCode ?? 'NO_RESPONSE'}: ${e.message}',
+      error: e.response?.data,
+      stackTrace: e.stackTrace,
+    );
 
     final response = e.response;
     if (response != null) {

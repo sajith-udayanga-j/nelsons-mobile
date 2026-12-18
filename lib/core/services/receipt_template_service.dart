@@ -2,342 +2,300 @@ import 'package:intl/intl.dart';
 import 'package:mobile_sales_app/business_logic/models/receipt_template_models.dart';
 
 class ReceiptTemplateService {
-  static const int _receiptWidth = 47;
-  final NumberFormat _currencyFormat = NumberFormat("#,###.00");
+  final NumberFormat _currencyFormat = NumberFormat('#,##0.00');
 
-  /// Generate receipt template based on payment type
-  String generateReceipt(ReceiptData data) {
-    switch (data.paymentBreakdown.paymentType) {
-      case PaymentType.cash:
-        return _generateCashReceipt(data);
-      case PaymentType.cheque:
-        return _generateChequeReceipt(data);
-      case PaymentType.mixed:
-        return _generateMixedReceipt(data);
-      case PaymentType.credit:
-        return _generateCreditReceipt(data);
+  /// Generate monospace receipt preview matching the configured paper width
+  /// (32 chars for 58mm, 48 chars for 80mm).
+  String generateReceipt(ReceiptData data, {int receiptWidth = 32}) {
+    final buffer = StringBuffer();
+
+    // Company Header
+    buffer.write(_centerText(data.companyInfo.name.toUpperCase(), receiptWidth));
+    if (data.companyInfo.address.trim().isNotEmpty) {
+      buffer.write(_centerText(data.companyInfo.address.trim(), receiptWidth));
     }
-  }
+    if (data.companyInfo.telephone.trim().isNotEmpty) {
+      buffer.write(
+        _centerText('Tel: ${data.companyInfo.telephone.trim()}', receiptWidth),
+      );
+    }
 
-  /// Generate cash-only receipt
-  String _generateCashReceipt(ReceiptData data) {
-    final buffer = StringBuffer();
+    buffer.writeln('=' * receiptWidth);
+    final docTitle =
+        data.isOrder
+            ? 'SALES ORDER'
+            : data.isSales
+            ? 'SALES INVOICE'
+            : 'COLLECTION RECEIPT';
+    buffer.write(_centerText(docTitle, receiptWidth));
+    if (data.isDuplicate) {
+      buffer.write(_centerText('*** DUPLICATE COPY ***', receiptWidth));
+    }
+    buffer.writeln('=' * receiptWidth);
 
-    // Company header
-    buffer.writeln(_generateCompanyHeader(data.companyInfo));
-    buffer.writeln(_generateSeparator());
-
-    // Receipt info
-    buffer.writeln(_generateReceiptInfo(data));
-    buffer.writeln(_generateSeparator());
-
-    // Customer info
-    buffer.writeln(_generateCustomerInfo(data));
-    buffer.writeln(_generateSeparator());
-
-    // Item info
-    buffer.writeln(_generateItemInfo(data));
-    buffer.writeln(_generateSeparator());
-
-    // Payment summary for cash
-    buffer.writeln(_generateCashPaymentSummary(data));
-    buffer.writeln(_generateSeparator());
-
-    // Amount in words
-    buffer.writeln(_generateAmountInWords(data.amountInWords));
-    buffer.writeln(_generateSeparator());
-
-    // Footer
-    buffer.writeln(_generateFooter(data.operator));
-
-    return buffer.toString();
-  }
-
-  /// Generate cheque-only receipt
-  String _generateChequeReceipt(ReceiptData data) {
-    final buffer = StringBuffer();
-
-    // Company header
-    buffer.writeln(_generateCompanyHeader(data.companyInfo));
-    buffer.writeln(_generateSeparator());
-
-    // Receipt info
-    buffer.writeln(_generateReceiptInfo(data));
-    buffer.writeln(_generateSeparator());
-
-    // Customer info
-    buffer.writeln(_generateCustomerInfo(data));
-    buffer.writeln(_generateSeparator());
-
-    // Item info
-    buffer.writeln(_generateItemInfo(data));
-    buffer.writeln(_generateSeparator());
-
-    // Payment summary for cheque
-    buffer.writeln(_generateChequePaymentSummary(data));
-    buffer.writeln(_generateSeparator());
-
-    // Cheque details
-    buffer.writeln(_generateChequeDetails(data.paymentBreakdown.cheques));
-    buffer.writeln(_generateSeparator());
-
-    // Amount in words
-    buffer.writeln(_generateAmountInWords(data.amountInWords));
-    buffer.writeln(_generateSeparator());
-
-    // Footer
-    buffer.writeln(_generateFooter(data.operator));
-
-    return buffer.toString();
-  }
-
-  /// Generate mixed payment receipt (cash + cheques)
-  String _generateMixedReceipt(ReceiptData data) {
-    final buffer = StringBuffer();
-
-    // Company header
-    buffer.writeln(_generateCompanyHeader(data.companyInfo));
-    buffer.writeln(_generateSeparator());
-
-    // Receipt info
-    buffer.writeln(_generateReceiptInfo(data));
-    buffer.writeln(_generateSeparator());
-
-    // Customer info
-    buffer.writeln(_generateCustomerInfo(data));
-    buffer.writeln(_generateSeparator());
-
-    // Item info
-    buffer.writeln(_generateItemInfo(data));
-    buffer.writeln(_generateSeparator());
-
-    // Mixed payment summary
-    buffer.writeln(_generateMixedPaymentSummary(data));
-    buffer.writeln(_generateSeparator());
-
-    // Cheque details
-    buffer.writeln(_generateChequeDetails(data.paymentBreakdown.cheques));
-    buffer.writeln(_generateSeparator());
-
-    // Amount in words
-    buffer.writeln(_generateAmountInWords(data.amountInWords));
-    buffer.writeln(_generateSeparator());
-
-    // Footer
-    buffer.writeln(_generateFooter(data.operator));
-
-    return buffer.toString();
-  }
-
-  /// Generate credit receipt (for sales only)
-  String _generateCreditReceipt(ReceiptData data) {
-    final buffer = StringBuffer();
-
-    // Company header
-    buffer.writeln(_generateCompanyHeader(data.companyInfo));
-    buffer.writeln(_generateSeparator());
-
-    // Receipt info
-    buffer.writeln(_generateReceiptInfo(data));
-    buffer.writeln(_generateSeparator());
-
-    // Customer info
-    buffer.writeln(_generateCustomerInfo(data));
-    buffer.writeln(_generateSeparator());
-
-    // Item info
-    buffer.writeln(_generateItemInfo(data));
-    buffer.writeln(_generateSeparator());
-
-    // Credit payment summary
-    buffer.writeln(_generateCreditPaymentSummary(data));
-    buffer.writeln(_generateSeparator());
-
-    // Amount in words
-    buffer.writeln(_generateAmountInWords(data.amountInWords));
-    buffer.writeln(_generateSeparator());
-
-    // Footer
-    buffer.writeln(_generateFooter(data.operator));
-
-    return buffer.toString();
-  }
-
-  // Helper methods for generating sections
-  String _generateCompanyHeader(CompanyInfo company) {
-    return _centerText(
-      '${company.name}\n${company.address}\n${company.telephone}\nCUSTOMER INVOICE',
-    );
-  }
-
-  String _generateReceiptInfo(ReceiptData data) {
-    return _formatTwoColumns(
-      'REF NO:\nDATE:\nTIME:\nAGR NO:',
-      '${data.receiptType}_${data.referenceNo}\n${data.date}\n${data.time}\n${data.agreementNo}',
-    );
-  }
-
-  String _generateCustomerInfo(ReceiptData data) {
-    return 'CUSTOMER: ${data.customerName}\nADDRESS: ${data.customerAddress}';
-  }
-
-  String _generateItemInfo(ReceiptData data) {
-    return 'ITEM NAME: ${data.itemName}';
-  }
-
-  String _generateCashPaymentSummary(ReceiptData data) {
-    return _formatTwoColumns(
-      'Tot Outstanding:\nCASH PAID:',
-      '${_currencyFormat.format(data.totalOutstanding)}\n${_currencyFormat.format(data.paymentBreakdown.cashAmount)}',
-    );
-  }
-
-  String _generateChequePaymentSummary(ReceiptData data) {
-    return _formatTwoColumns(
-      'Tot Outstanding:\nCHEQUE PAID:',
-      '${_currencyFormat.format(data.totalOutstanding)}\n${_currencyFormat.format(data.paymentBreakdown.chequeAmount)}',
-    );
-  }
-
-  String _generateMixedPaymentSummary(ReceiptData data) {
-    final breakdown = data.paymentBreakdown;
-    return _formatTwoColumns(
-      'Tot Outstanding:\nCASH PAID:\nCHEQUE PAID (${breakdown.chequeCount}):\nTOTAL PAID:',
-      '${_currencyFormat.format(data.totalOutstanding)}\n${_currencyFormat.format(breakdown.cashAmount)}\n${_currencyFormat.format(breakdown.chequeAmount)}\n${_currencyFormat.format(data.paidAmount)}',
-    );
-  }
-
-  String _generateCreditPaymentSummary(ReceiptData data) {
-    final breakdown = data.paymentBreakdown;
-    final buffer = StringBuffer();
-
-    buffer.write(
-      _formatTwoColumns(
-        'Tot Outstanding:',
-        _currencyFormat.format(data.totalOutstanding),
+    // Metadata
+    buffer.writeln(
+      _twoCol(
+        data.isOrder
+            ? 'Order No:'
+            : data.isSales
+            ? 'Invoice No:'
+            : 'Receipt No:',
+        data.referenceNo,
+        receiptWidth,
       ),
     );
+    if (data.agreementNo.trim().isNotEmpty) {
+      buffer.writeln(
+        _twoCol(
+          data.isSales ? 'Sales No:' : 'Agr / Ref:',
+          data.agreementNo,
+          receiptWidth,
+        ),
+      );
+    }
+    buffer.writeln(_twoCol('Date:', '${data.date} ${data.time}', receiptWidth));
+    if (data.operator.trim().isNotEmpty) {
+      buffer.writeln(_twoCol('Operator:', data.operator.trim(), receiptWidth));
+    }
+    buffer.writeln('-' * receiptWidth);
 
-    if (breakdown.hasCash) {
-      buffer.write(
-        _formatTwoColumns(
-          'CASH PAID:',
-          _currencyFormat.format(breakdown.cashAmount),
+    // Customer Info
+    buffer.writeln('CUSTOMER: ${data.customerName}');
+    if (data.customerAddress.trim().isNotEmpty) {
+      buffer.writeln('ADDR: ${data.customerAddress.trim()}');
+    }
+    if (data.customerPhone != null && data.customerPhone!.trim().isNotEmpty) {
+      buffer.writeln('TEL : ${data.customerPhone!.trim()}');
+    }
+    buffer.writeln('-' * receiptWidth);
+
+    // Items / Summary
+    if (data.hasLineItems && data.items.isNotEmpty) {
+      buffer.writeln(_twoCol('ITEM / QTY x RATE', 'AMOUNT', receiptWidth));
+      buffer.writeln('-' * receiptWidth);
+      for (final item in data.items) {
+        final tag = item.isReturn ? ' [RET]' : '';
+        buffer.writeln('${item.description}$tag');
+        final qtyStr =
+            item.qty == item.qty.truncateToDouble()
+                ? item.qty.toInt().toString()
+                : item.qty.toStringAsFixed(2);
+        final lineAmt =
+            item.isReturn
+                ? '-${_currencyFormat.format(item.lineTotal.abs())}'
+                : _currencyFormat.format(item.lineTotal);
+        buffer.writeln(
+          _twoCol(
+            '  $qtyStr x ${_currencyFormat.format(item.unitPrice)}',
+            lineAmt,
+            receiptWidth,
+          ),
+        );
+        if (item.freeQty > 0) {
+          final freeStr =
+              item.freeQty == item.freeQty.truncateToDouble()
+                  ? item.freeQty.toInt().toString()
+                  : item.freeQty.toStringAsFixed(2);
+          buffer.writeln('  + Free Qty: $freeStr');
+        }
+      }
+      buffer.writeln('-' * receiptWidth);
+      if (data.grossAmount > 0 &&
+          (data.discountAmount > 0 || data.returnTotal > 0)) {
+        buffer.writeln(
+          _twoCol(
+            'Sub Total:',
+            'Rs.${_currencyFormat.format(data.grossAmount)}',
+            receiptWidth,
+          ),
+        );
+      }
+      if (data.discountAmount > 0) {
+        buffer.writeln(
+          _twoCol(
+            'Discount:',
+            '-Rs.${_currencyFormat.format(data.discountAmount)}',
+            receiptWidth,
+          ),
+        );
+      }
+      if (data.returnTotal > 0) {
+        buffer.writeln(
+          _twoCol(
+            'Returns:',
+            '-Rs.${_currencyFormat.format(data.returnTotal)}',
+            receiptWidth,
+          ),
+        );
+      }
+      buffer.writeln(
+        _twoCol(
+          'NET TOTAL:',
+          'Rs.${_currencyFormat.format(data.totalOutstanding)}',
+          receiptWidth,
+        ),
+      );
+    } else if (data.hasLineItems) {
+      buffer.writeln('ITEMS: ${data.itemName}');
+      buffer.writeln('-' * receiptWidth);
+      buffer.writeln(
+        _twoCol(
+          'NET TOTAL:',
+          'Rs.${_currencyFormat.format(data.totalOutstanding)}',
+          receiptWidth,
+        ),
+      );
+    } else {
+      buffer.writeln(
+        _twoCol(
+          'Description:',
+          data.itemName.isEmpty ? 'Collection Payment' : data.itemName,
+          receiptWidth,
+        ),
+      );
+      buffer.writeln('-' * receiptWidth);
+      buffer.writeln(
+        _twoCol(
+          'Outstanding:',
+          'Rs.${_currencyFormat.format(data.totalOutstanding)}',
+          receiptWidth,
+        ),
+      );
+      buffer.writeln(
+        _twoCol(
+          'Amount Paid:',
+          'Rs.${_currencyFormat.format(data.paidAmount)}',
+          receiptWidth,
+        ),
+      );
+      final remaining = data.balance > 0 ? data.balance : 0.0;
+      buffer.writeln(
+        _twoCol(
+          'Balance Due:',
+          'Rs.${_currencyFormat.format(remaining)}',
+          receiptWidth,
         ),
       );
     }
 
-    if (breakdown.hasCheques) {
-      buffer.write(
-        _formatTwoColumns(
-          'CHEQUE PAID (${breakdown.chequeCount}):',
-          _currencyFormat.format(breakdown.chequeAmount),
+    // Payment Breakdown (omitted for Sales Orders)
+    final breakdown = data.paymentBreakdown;
+    if (!data.isOrder) {
+      buffer.writeln('-' * receiptWidth);
+      buffer.writeln('PAYMENT DETAILS');
+      if (breakdown.hasCash) {
+        buffer.writeln(
+          _twoCol(
+            'Cash Paid:',
+            'Rs.${_currencyFormat.format(breakdown.cashAmount)}',
+            receiptWidth,
+          ),
+        );
+      }
+      if (breakdown.hasCheques) {
+        buffer.writeln(
+          _twoCol(
+            'Cheque (${breakdown.chequeCount}):',
+            'Rs.${_currencyFormat.format(breakdown.chequeAmount)}',
+            receiptWidth,
+          ),
+        );
+      }
+      if (breakdown.hasCredit) {
+        buffer.writeln(
+          _twoCol(
+            'Credit Amount:',
+            'Rs.${_currencyFormat.format(breakdown.creditAmount)}',
+            receiptWidth,
+          ),
+        );
+      }
+      buffer.writeln(
+        _twoCol(
+          'TOTAL PAID:',
+          'Rs.${_currencyFormat.format(data.paidAmount)}',
+          receiptWidth,
         ),
+      );
+      if (data.isSales && data.balance > 0.005) {
+        buffer.writeln(
+          _twoCol(
+            'Balance Due:',
+            'Rs.${_currencyFormat.format(data.balance)}',
+            receiptWidth,
+          ),
+        );
+      }
+
+      // Cheque Details
+      if (breakdown.hasCheques) {
+        buffer.writeln('-' * receiptWidth);
+        buffer.writeln('CHEQUE DETAILS');
+        for (int i = 0; i < breakdown.cheques.length; i++) {
+          final chq = breakdown.cheques[i];
+          buffer.writeln('${i + 1}. Chq# ${chq.chequeNo} (${chq.chequeDate})');
+          if (chq.bank != null && chq.bank!.trim().isNotEmpty) {
+            final branchPart =
+                (chq.branch != null && chq.branch!.trim().isNotEmpty)
+                    ? ' / ${chq.branch!.trim()}'
+                    : '';
+            buffer.writeln('   Bank: ${chq.bank!.trim()}$branchPart');
+          }
+          if (chq.accountNo != null && chq.accountNo!.trim().isNotEmpty) {
+            buffer.writeln('   Acc : ${chq.accountNo!.trim()}');
+          }
+          buffer.writeln(
+            _twoCol(
+              '   Amount:',
+              'Rs.${_currencyFormat.format(chq.amount)}',
+              receiptWidth,
+            ),
+          );
+        }
+      }
+    }
+
+    // Amount in words
+    if (data.amountInWords.trim().isNotEmpty) {
+      buffer.writeln('-' * receiptWidth);
+      buffer.write(
+        _centerText('In Words: ${data.amountInWords.trim()}', receiptWidth),
       );
     }
 
-    buffer.write(
-      _formatTwoColumns(
-        'CREDIT AMOUNT:\nTOTAL PAID:',
-        '${_currencyFormat.format(breakdown.creditAmount)}\n${_currencyFormat.format(data.paidAmount)}',
-      ),
-    );
+    buffer.writeln('=' * receiptWidth);
+    buffer.writeln('');
+    buffer.write(_centerText('Thank you for your business!', receiptWidth));
+    buffer.write(_centerText('powered by www.softmaster.lk', receiptWidth));
 
     return buffer.toString();
   }
 
-  /// Generate cheque details section
-  String _generateChequeDetails(List<ChequeInfo> cheques) {
-    if (cheques.isEmpty) return '';
-
-    final buffer = StringBuffer();
-    buffer.write('CHEQUE DETAILS:');
-
-    for (int i = 0; i < cheques.length; i++) {
-      final cheque = cheques[i];
-      
-      buffer.write('\n');
-      buffer.write('Cheque ${i + 1}:');
-      buffer.write('\n  Chq-No    : ${cheque.chequeNo}');
-      buffer.write('\n  Chq-Date  : ${cheque.chequeDate}');
-      buffer.write('\n  Amount    : ${_currencyFormat.format(cheque.amount)}');
-      
-      if (cheque.bank != null && cheque.bank!.isNotEmpty) {
-        buffer.write('\n  Bank      : ${cheque.bank}');
-        buffer.write('\n  Branch    : ${cheque.branch ?? 'N/A'}');
-      }
-      
-      if (cheque.accountNo != null && cheque.accountNo!.isNotEmpty) {
-        buffer.write('\n  Account   : ${cheque.accountNo}');
-      }
-      
-      // Add spacing between cheques (but not after the last one)
-      if (i < cheques.length - 1) {
-        buffer.write('\n');
-      }
-    }
-
-    return buffer.toString();
-  }
-
-  String _generateAmountInWords(String amountInWords) {
-    return _centerText('$amountInWords rupees only.');
-  }
-
-  String _generateFooter(String operator) {
-    return 'Operator: $operator\n\n${_centerText('solution by softmaster')}';
-  }
-
-  // Utility methods
-  String _centerText(String text) {
+  String _centerText(String text, int width) {
     final lines = text.split('\n');
     final buffer = StringBuffer();
-
     for (final line in lines) {
-      final padding = ((_receiptWidth - line.length) / 2).floor();
-      buffer.writeln(' ' * padding + line);
+      final trimmed = line.trim();
+      if (trimmed.length >= width) {
+        buffer.writeln(trimmed);
+      } else {
+        final padding = ((width - trimmed.length) / 2).floor();
+        buffer.writeln('${' ' * padding}$trimmed');
+      }
     }
-
     return buffer.toString();
   }
 
-  String _formatTwoColumns(String left, String right) {
-    final leftLines = left.split('\n');
-    final rightLines = right.split('\n');
-    final maxLines = [
-      leftLines.length,
-      rightLines.length,
-    ].reduce((a, b) => a > b ? a : b);
-
-    final buffer = StringBuffer();
-    for (int i = 0; i < maxLines; i++) {
-      final leftText = i < leftLines.length ? leftLines[i] : '';
-      final rightText = i < rightLines.length ? rightLines[i] : '';
-
-      // Ensure the line doesn't exceed receipt width
-      final maxLeftWidth = 20; // Reserve 20 chars for left column
-      final maxRightWidth = _receiptWidth - maxLeftWidth - 1; // Remaining for right column
-
-      final truncatedLeft = leftText.length > maxLeftWidth
-          ? leftText.substring(0, maxLeftWidth)
-          : leftText;
-
-      final truncatedRight = rightText.length > maxRightWidth
-          ? rightText.substring(0, maxRightWidth)
-          : rightText;
-
-      final totalUsed = truncatedLeft.length + truncatedRight.length;
-      final padding = _receiptWidth - totalUsed;
-      final paddingSpaces = padding > 0 ? ' ' * padding : '';
-
-      if (i > 0) buffer.write('\n');
-      buffer.write('$truncatedLeft$paddingSpaces$truncatedRight');
+  String _twoCol(String left, String right, int width) {
+    final totalUsed = left.length + right.length;
+    if (totalUsed + 1 <= width) {
+      return '$left${' ' * (width - totalUsed)}$right';
     }
-
-    return buffer.toString();
-  }
-
-  String _generateSeparator() {
-    return '-' * _receiptWidth + '\n';
+    final maxLeft = (width - right.length - 1).clamp(1, width);
+    final truncatedLeft =
+        left.length > maxLeft ? left.substring(0, maxLeft) : left;
+    final spaces = (width - truncatedLeft.length - right.length).clamp(1, width);
+    return '$truncatedLeft${' ' * spaces}$right';
   }
 }

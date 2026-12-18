@@ -1,4 +1,4 @@
-// import 'package:flutter/material.dart';
+// import 'package:material_ui/material_ui.dart';
 // import 'package:mobile_sales_app/theme/apptheme.dart';
 
 // /// Compact, modern searchable dropdown.
@@ -398,7 +398,7 @@
 //   }
 // }
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mobile_sales_app/theme/apptheme.dart';
 
 /// A customizable searchable dropdown widget with consistent styling.
@@ -541,6 +541,9 @@ class _CustomSearchableDropdownState<T>
   void _openDropdown() {
     if (!widget.isEnabled || _isOpen) return;
 
+    // Auto-hide soft keyboard when opening any combo box / dropdown
+    FocusScope.of(context).unfocus();
+
     _filteredItems = List.from(widget.items);
     _searchController.clear();
     _errorText = null;
@@ -553,6 +556,9 @@ class _CustomSearchableDropdownState<T>
   /// Closes the dropdown
   void _closeDropdown() {
     if (!_isOpen) return;
+
+    // Prevent focus from jumping back to a previously focused text field
+    FocusManager.instance.primaryFocus?.unfocus();
 
     setState(() {
       _isOpen = false;

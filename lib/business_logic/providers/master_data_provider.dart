@@ -221,8 +221,15 @@ class MasterDataNotifier extends StateNotifier<MasterDataState> {
     }
   }
 
-  void setSelectedCluster(Cluster cluster) {
+  Future<void> setSelectedCluster(Cluster cluster) async {
     state = state.copyWith(selectedCluster: cluster);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('clusterCode', cluster.code);
+      await prefs.setString('clusterDescription', cluster.description);
+    } catch (_) {
+      // Ignore prefs write errors
+    }
   }
 
   void selectBranch(Branch? branch) {

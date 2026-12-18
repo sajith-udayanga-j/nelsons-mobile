@@ -92,6 +92,7 @@ class DayEndState {
       isInitialized;
 
   bool get canCompleteCollections =>
+      (systemAmount <= 0 ? cashInHand >= 0 : cashInHand >= systemAmount) &&
       !isLoading &&
       !isUploading &&
       !(todayStatus?.collectionsCompleted ?? false) &&
@@ -111,6 +112,25 @@ class DayEndState {
 
 enum DayEndType { all, sales, collections }
 
+class NewDayReadiness {
+  final int salesCount;
+  final int itemCount;
+  final int receiptCount;
+  final bool hasExtraSalesData;
+
+  const NewDayReadiness({
+    required this.salesCount,
+    required this.itemCount,
+    required this.receiptCount,
+    required this.hasExtraSalesData,
+  });
+
+  bool get hasSalesOrItems =>
+      salesCount > 0 || itemCount > 0 || hasExtraSalesData;
+
+  bool get isReady => !hasSalesOrItems && receiptCount == 0;
+}
+
 class DayEndNotifier extends StateNotifier<DayEndState> {
   final DayEndRepository _repository;
   final Ref ref;
@@ -127,15 +147,23 @@ class DayEndNotifier extends StateNotifier<DayEndState> {
       final pendingSales = await _repository.getPendingSalesCount();
       final pendingReceipts = await _repository.getPendingReceiptsCount();
 
+      final initialType =
+          !todayStatus.salesCompleted
+              ? DayEndType.sales
+              : DayEndType.collections;
+
       state = state.copyWith(
         todayStatus: todayStatus,
         salesCompleted: todayStatus.salesCompleted,
         collectionsCompleted: todayStatus.collectionsCompleted,
         pendingSalesCount: pendingSales,
         pendingReceiptsCount: pendingReceipts,
+        selectedType: initialType,
         isLoading: false,
         isInitialized: true,
       );
+
+      await _fetchSystemAmount();
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
@@ -315,10 +343,47 @@ class DayEndNotifier extends StateNotifier<DayEndState> {
     }
   }
 
-  Future<bool> completeCollectionsDayEnd() async {
-    if (!state.canCompleteCollections) {
+  Future<void> _fetchSystemAmount() async {
+    try {
+      final result =
+          await _repository.database
+              .customSelect(
+                'SELECT SUM(IFNULL(paid_amount, 0)) as total FROM receipt',
+              )
+              .getSingleOrNull();
+
+      final raw = result?.data['total'];
+      final amount =
+          raw != null ? (double.tryParse(raw.toString()) ?? 0.0) : 0.0;
+
       state = state.copyWith(
-        error: 'Collections day end cannot be completed at this time',
+        systemAmount: amount,
+        variance: state.cashInHand - amount,
+      );
+    } catch (_) {
+      // Keep existing systemAmount on transient read errors
+    }
+  }
+
+  /// Refreshes system amount silently and validates POS Blind Close.
+  Future<bool> validateBlindClose() async {
+    await _fetchSystemAmount();
+    if (state.systemAmount > 0 && state.cashInHand < state.systemAmount) {
+      state = state.copyWith(
+        error:
+            'Entered cash in hand is less than recorded collections. Please recount and try again.',
+      );
+      return false;
+    }
+    return true;
+  }
+
+  Future<bool> completeCollectionsDayEnd() async {
+    if (!await validateBlindClose() || !state.canCompleteCollections) {
+      state = state.copyWith(
+        error:
+            state.error ??
+            'Entered cash in hand is less than recorded collections. Please recount and try again.',
       );
       return false;
     }
@@ -396,6 +461,24 @@ class DayEndNotifier extends StateNotifier<DayEndState> {
   }
 
   /// Start a new business day - clears completion status and resets all states
+  Future<NewDayReadiness> checkNewDayReadiness() async {
+    final db = _repository.database;
+    final salesRows = await db.select(db.tSLSum).get();
+    final itemRows = await db.select(db.itemTable).get();
+    final itemCount = itemRows.length;
+    final receiptRows = await db.select(db.receipt).get();
+    final hasSales = await _repository.hasSalesRelatedData();
+    final hasExtraSalesData =
+        hasSales && salesRows.isEmpty && itemCount == 0;
+
+    return NewDayReadiness(
+      salesCount: salesRows.length,
+      itemCount: itemCount,
+      receiptCount: receiptRows.length,
+      hasExtraSalesData: hasExtraSalesData,
+    );
+  }
+
   Future<bool> startNewBusinessDay() async {
     try {
       state = state.copyWith(isLoading: true, error: null);
@@ -410,8 +493,9 @@ class DayEndNotifier extends StateNotifier<DayEndState> {
         // Build an explanatory error message for the UI
         final parts = <String>[];
         if (hasSales) parts.add('There are local sales records.');
-        if (!receiptsEmpty)
+        if (!receiptsEmpty) {
           parts.add('There are local receipt/collection records.');
+        }
         final message =
             'Cannot start a new business day: ${parts.join(' ')} Please upload/clear these before starting a new day.';
 
@@ -421,6 +505,9 @@ class DayEndNotifier extends StateNotifier<DayEndState> {
 
       // Clear day-end completion status and download statuses
       await DayEndStatusService.startNewBusinessDay();
+
+      // Reset all in-memory provider states (items, customers, collections, payments)
+      await resetAllProviderStates();
 
       // Re-initialize to refresh the state
       await initialize();
@@ -456,10 +543,10 @@ class DayEndNotifier extends StateNotifier<DayEndState> {
     try {
       // Force reset all provider states
       ref.read(masterDataProvider.notifier).resetDownloadStates();
-      ref.read(collectionProvider.notifier).resetDownloadStates();
+      await ref.read(collectionProvider.notifier).resetDownloadStates();
       ref.read(downloadsProvider.notifier).resetSelections();
       ref.read(paymentProvider.notifier).resetAllStates();
-      ref.read(itemProvider.notifier).resetDownloadStates();
+      await ref.read(itemProvider.notifier).resetDownloadStates();
 
       // Reset payment states safely using Ref
       await resetAllPaymentStates(ref);

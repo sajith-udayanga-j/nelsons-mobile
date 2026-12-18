@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:logger/logger.dart';
 import 'package:mobile_sales_app/core/services/api_service.dart';
 
@@ -15,11 +16,13 @@ class MobileActivationRepository {
     required String macAddress,
     required String name,
     required String mobileNumber,
+    required String clusterCode,
   }) async {
     try {
       final response = await _apiService.post(
         _apiService.activateMobile,
         data: {
+          'cl': clusterCode,
           'model': phoneModel,
           'macAddress': macAddress,
           'name': name,
@@ -34,14 +37,31 @@ class MobileActivationRepository {
     }
   }
 
+  static const MethodChannel _deviceChannel = MethodChannel(
+    'com.softmaster.device/id',
+  );
+
   Future<String> generateUniqueDeviceId() async {
     final deviceInfo = DeviceInfoPlugin();
     String deviceInfoString;
 
     if (defaultTargetPlatform == TargetPlatform.android) {
+      String? androidId;
+      try {
+        androidId = await _deviceChannel.invokeMethod<String>('getAndroidId');
+      } catch (e) {
+        _logger.w('Failed to read ANDROID_ID via MethodChannel: $e');
+      }
+
       final androidInfo = await deviceInfo.androidInfo;
-      deviceInfoString =
-          '${androidInfo.manufacturer}_${androidInfo.model}_${androidInfo.id}';
+      if (androidId != null &&
+          androidId.trim().isNotEmpty &&
+          androidId != '9774d56d682e549c') {
+        deviceInfoString = 'android_${androidId.trim()}_${androidInfo.model}';
+      } else {
+        deviceInfoString =
+            '${androidInfo.manufacturer}_${androidInfo.model}_${androidInfo.id}';
+      }
     } else if (defaultTargetPlatform == TargetPlatform.iOS) {
       final iosInfo = await deviceInfo.iosInfo;
       deviceInfoString =

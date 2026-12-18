@@ -206,9 +206,21 @@ class AuthNotifier extends StateNotifier<AuthState> {
       }
     }
 
-    // Clear secure token & SharedPreferences
+    // Clear secure token & session keys only (preserve device-level settings
+    // such as onboarding_completed, clusterCode, theme_mode, and printer config).
     await _tokenStorage.clearToken();
-    await prefs.clear();
+    const sessionKeys = [
+      'isAuthenticated',
+      'username',
+      'macAddress',
+      'branchCode',
+      'loginName',
+      'discription',
+      'sales_rep',
+    ];
+    for (final key in sessionKeys) {
+      await prefs.remove(key);
+    }
 
     state = state.copyWith(
       isAuthenticated: false,

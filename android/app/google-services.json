@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "678211388224",
+    "project_id": "nelsons-sales",
+    "storage_bucket": "nelsons-sales.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:678211388224:android:e3459ae4c19e0e1e93f0a5",
+        "android_client_info": {
+          "package_name": "com.softmaster.nelsons.mobile_sales_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyACLCdRkoIQp5gIbgRzSZt1NgA1P79j-hk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

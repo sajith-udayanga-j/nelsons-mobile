@@ -1,20 +1,784 @@
-import 'package:flutter/material.dart';
+// import 'package:fl_chart/fl_chart.dart';
+// import 'package:material_ui/material_ui.dart';
+// import 'package:flutter_riverpod/flutter_riverpod.dart';
+// import 'package:go_router/go_router.dart';
+// import 'package:intl/intl.dart';
+// import 'package:logger/logger.dart';
+// import 'package:mobile_sales_app/business_logic/providers/collection_provider.dart';
+// import 'package:mobile_sales_app/business_logic/providers/dashboard_provider.dart';
+// import 'package:mobile_sales_app/business_logic/providers/day_end_provider.dart';
+// import 'package:mobile_sales_app/business_logic/providers/downloads_provider.dart';
+// import 'package:mobile_sales_app/business_logic/providers/item_provider.dart';
+// import 'package:mobile_sales_app/business_logic/providers/master_data_provider.dart';
+// import 'package:mobile_sales_app/core/routing/route_names.dart';
+// import 'package:mobile_sales_app/repository/dashboard_repository.dart';
+// import 'package:mobile_sales_app/theme/apptheme.dart';
+// import 'package:mobile_sales_app/ui/widgets/app_dialogs.dart';
+// import 'package:mobile_sales_app/ui/widgets/app_drawer.dart';
+// import 'package:mobile_sales_app/ui/widgets/custom_button.dart';
+// import 'package:mobile_sales_app/ui/widgets/new_day_checklist_sheet.dart';
+
+// class HomeScreen extends ConsumerStatefulWidget {
+//   const HomeScreen({super.key});
+
+//   @override
+//   ConsumerState<HomeScreen> createState() => _HomeScreenState();
+// }
+
+// class _HomeScreenState extends ConsumerState<HomeScreen>
+//     with TickerProviderStateMixin {
+//   late TabController _tabController;
+//   final NumberFormat _currencyFormat = NumberFormat('#,##0.00', 'en_US');
+
+//   @override
+//   void initState() {
+//     super.initState();
+//     _tabController = TabController(length: 2, vsync: this);
+//     WidgetsBinding.instance.addPostFrameCallback((_) {
+//       ref.read(dayEndProvider.notifier).initialize();
+//       ref.invalidate(dashboardSummaryProvider);
+//     });
+//   }
+
+//   @override
+//   void dispose() {
+//     _tabController.dispose();
+//     super.dispose();
+//   }
+
+//   String _formatRs(double amount) => 'Rs. ${_currencyFormat.format(amount)}';
+
+//   String _formatCompactRs(double amount) {
+//     if (amount >= 1000000) {
+//       return 'Rs. ${(amount / 1000000).toStringAsFixed(2)}M';
+//     }
+//     if (amount >= 1000) {
+//       return 'Rs. ${(amount / 1000).toStringAsFixed(1)}K';
+//     }
+//     return 'Rs. ${amount.toStringAsFixed(0)}';
+//   }
+
+//   Future<void> _refreshDashboard() async {
+//     ref.invalidate(dashboardSummaryProvider);
+//     await ref.read(dashboardSummaryProvider.future);
+//   }
+
+//   Future<void> _openDayEnd() async {
+//     await context.push(RouteNames.dayEnd);
+//     if (!mounted) return;
+//     await ref.read(dayEndProvider.notifier).initialize();
+//     ref.invalidate(dashboardSummaryProvider);
+//   }
+
+//   Future<void> _startNewBusinessDay() async {
+//     final readiness =
+//         await ref.read(dayEndProvider.notifier).checkNewDayReadiness();
+//     if (!mounted) return;
+
+//     final action = await NewDayChecklistSheet.show(
+//       context,
+//       readiness: readiness,
+//       salesLabel: 'Sale Orders',
+//     );
+//     if (!mounted || action == NewDaySheetAction.none) return;
+
+//     if (action == NewDaySheetAction.goToDayEnd) {
+//       await _openDayEnd();
+//       return;
+//     }
+
+//     try {
+//       final success =
+//           await ref.read(dayEndProvider.notifier).startNewBusinessDay();
+
+//       if (mounted) {
+//         if (success) {
+//           ref.read(masterDataProvider.notifier).resetDownloadStates();
+//           await ref.read(collectionProvider.notifier).resetDownloadStates();
+//           await ref.read(itemProvider.notifier).resetDownloadStates();
+//           ref.read(downloadsProvider.notifier).resetSelections();
+//           ref.invalidate(dayEndProvider);
+//           ref.invalidate(dashboardSummaryProvider);
+
+//           if (!mounted) return;
+//           await context.push(RouteNames.downloads);
+//           if (!mounted) return;
+//           await ref.read(dayEndProvider.notifier).initialize();
+//           ref.invalidate(dashboardSummaryProvider);
+//         } else {
+//           final error = ref.read(dayEndProvider).error;
+//           AppDialogs.showError(
+//             context: context,
+//             title: 'Failed to Start New Day',
+//             message:
+//                 error ?? 'Failed to start new business day. Please try again.',
+//           );
+//         }
+//       }
+//     } catch (e) {
+//       if (mounted) {
+//         AppDialogs.showError(
+//           context: context,
+//           title: 'Error',
+//           message:
+//               'An error occurred while starting new business day: ${e.toString()}',
+//         );
+//       }
+//       Logger().e('Error starting new business day: $e');
+//     }
+//   }
+
+//   @override
+//   Widget build(BuildContext context) {
+//     final dayEndState = ref.watch(dayEndProvider);
+//     final dashboardAsync = ref.watch(dashboardSummaryProvider);
+//     final summaryData = dashboardAsync.valueOrNull;
+//     final hasActiveData =
+//         summaryData != null &&
+//         (summaryData.orderCount > 0 ||
+//             summaryData.downloadedItems > 0 ||
+//             summaryData.receiptCount > 0 ||
+//             summaryData.totalAccounts > 0);
+//     final isReadyToStartNewDay =
+//         (dayEndState.todayStatus?.isFullyCompleted ?? false) ||
+//         (summaryData != null && !hasActiveData);
+
+//     return Scaffold(
+//       backgroundColor: AppTheme.getBackgroundColor(context),
+//       appBar: AppBar(
+//         title: const Text('Dashboard'),
+//         elevation: 0,
+//         backgroundColor: AppTheme.primaryBlue,
+//         foregroundColor: AppTheme.cardWhite,
+//         actions: [
+//           IconButton(
+//             tooltip: 'Refresh Dashboard',
+//             icon: const Icon(Icons.refresh),
+//             onPressed: _refreshDashboard,
+//           ),
+//         ],
+//       ),
+//       drawer: const AppDrawer(currentRoute: RouteNames.home),
+//       body: Column(
+//         children: [
+//           Container(
+//             margin: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+//             decoration: BoxDecoration(
+//               color: AppTheme.getCardColor(context),
+//               borderRadius: BorderRadius.circular(16),
+//               boxShadow: [
+//                 BoxShadow(
+//                   color: AppTheme.getPrimaryTextColor(
+//                     context,
+//                   ).withValues(alpha: 0.08),
+//                   blurRadius: 10,
+//                   offset: const Offset(0, 4),
+//                 ),
+//               ],
+//             ),
+//             child: Container(
+//               decoration: BoxDecoration(
+//                 color: AppTheme.getSurfaceColor(context),
+//                 borderRadius: BorderRadius.circular(16),
+//               ),
+//               padding: const EdgeInsets.all(4),
+//               child: TabBar(
+//                 controller: _tabController,
+//                 indicator: BoxDecoration(
+//                   borderRadius: BorderRadius.circular(12),
+//                   color: AppTheme.primaryBlue,
+//                   boxShadow: [
+//                     BoxShadow(
+//                       color: AppTheme.primaryBlue.withValues(alpha: 0.3),
+//                       blurRadius: 8,
+//                       offset: const Offset(0, 2),
+//                     ),
+//                   ],
+//                 ),
+//                 indicatorSize: TabBarIndicatorSize.tab,
+//                 dividerColor: Colors.transparent,
+//                 labelColor: AppTheme.cardWhite,
+//                 unselectedLabelColor: AppTheme.getSecondaryTextColor(context),
+//                 labelStyle: const TextStyle(
+//                   fontSize: 14,
+//                   fontWeight: FontWeight.w600,
+//                 ),
+//                 unselectedLabelStyle: const TextStyle(
+//                   fontSize: 14,
+//                   fontWeight: FontWeight.w500,
+//                 ),
+//                 tabs: const [
+//                   Tab(
+//                     text: 'Sale Orders',
+//                     icon: Icon(Icons.shopping_bag_outlined, size: 20),
+//                   ),
+//                   Tab(
+//                     text: 'Collections',
+//                     icon: Icon(Icons.pie_chart, size: 20),
+//                   ),
+//                 ],
+//               ),
+//             ),
+//           ),
+//           Expanded(
+//             child: Padding(
+//               padding: const EdgeInsets.symmetric(horizontal: 16),
+//               child: dashboardAsync.when(
+//                 loading: () => const Center(child: CircularProgressIndicator()),
+//                 error:
+//                     (error, _) => Center(
+//                       child: Column(
+//                         mainAxisSize: MainAxisSize.min,
+//                         children: [
+//                           Icon(
+//                             Icons.error_outline,
+//                             size: 40,
+//                             color: AppTheme.errorRed,
+//                           ),
+//                           const SizedBox(height: 8),
+//                           Text(
+//                             'Failed to load dashboard data',
+//                             style: TextStyle(
+//                               color: AppTheme.getPrimaryTextColor(context),
+//                               fontWeight: FontWeight.w600,
+//                             ),
+//                           ),
+//                           const SizedBox(height: 8),
+//                           TextButton.icon(
+//                             onPressed: _refreshDashboard,
+//                             icon: const Icon(Icons.refresh),
+//                             label: const Text('Retry'),
+//                           ),
+//                         ],
+//                       ),
+//                     ),
+//                 data:
+//                     (summary) => TabBarView(
+//                       controller: _tabController,
+//                       children: [
+//                         _buildSaleOrdersTab(summary, dayEndState),
+//                         _buildCollectionsTab(summary, dayEndState),
+//                       ],
+//                     ),
+//               ),
+//             ),
+//           ),
+//           Padding(
+//             padding: const EdgeInsets.symmetric(
+//               horizontal: 16.0,
+//               vertical: 12.0,
+//             ),
+//             child:
+//                 isReadyToStartNewDay
+//                     ? CustomButton(
+//                       label: 'Start New Day',
+//                       prefixIcon: Icons.play_circle_fill,
+//                       backgroundColor: AppTheme.successGreen,
+//                       onPressed: _startNewBusinessDay,
+//                     )
+//                     : Row(
+//                       children: [
+//                         Expanded(
+//                           child: OutlinedButton.icon(
+//                             onPressed: _startNewBusinessDay,
+//                             icon: const Icon(Icons.refresh, size: 18),
+//                             label: const Text('New Day'),
+//                             style: OutlinedButton.styleFrom(
+//                               padding: const EdgeInsets.symmetric(vertical: 14),
+//                               foregroundColor: AppTheme.primaryBlue,
+//                               side: BorderSide(color: AppTheme.primaryBlue),
+//                               shape: RoundedRectangleBorder(
+//                                 borderRadius: BorderRadius.circular(12),
+//                               ),
+//                             ),
+//                           ),
+//                         ),
+//                         const SizedBox(width: 12),
+//                         Expanded(
+//                           flex: 2,
+//                           child: CustomButton(
+//                             label: 'Day End',
+//                             backgroundColor: AppTheme.accentOrange,
+//                             prefixIcon: Icons.flag,
+//                             onPressed: _openDayEnd,
+//                           ),
+//                         ),
+//                       ],
+//                     ),
+//           ),
+//         ],
+//       ),
+//     );
+//   }
+
+//   Widget _buildSaleOrdersTab(
+//     DashboardSummary summary,
+//     DayEndState dayEndState,
+//   ) {
+//     final hasOrderData =
+//         summary.uploadedOrders > 0 || summary.pendingOrders > 0;
+//     final ordersDayEndDone = dayEndState.todayStatus?.salesCompleted ?? false;
+
+//     return RefreshIndicator(
+//       onRefresh: _refreshDashboard,
+//       child: SingleChildScrollView(
+//         physics: const AlwaysScrollableScrollPhysics(),
+//         child: Container(
+//           decoration: AppTheme.getBusinessCardDecoration(context),
+//           padding: const EdgeInsets.all(20),
+//           child: Column(
+//             crossAxisAlignment: CrossAxisAlignment.start,
+//             children: [
+//               Row(
+//                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
+//                 children: [
+//                   Text(
+//                     'Sale Orders Overview',
+//                     style: TextStyle(
+//                       fontSize: 19,
+//                       fontWeight: FontWeight.w600,
+//                       color: AppTheme.getPrimaryTextColor(context),
+//                     ),
+//                   ),
+//                   Container(
+//                     padding: const EdgeInsets.symmetric(
+//                       horizontal: 10,
+//                       vertical: 5,
+//                     ),
+//                     decoration: AppTheme.statusBadgeDecoration(
+//                       summary.pendingOrders > 0
+//                           ? AppTheme.accentOrange
+//                           : AppTheme.successGreen,
+//                     ),
+//                     child: Text(
+//                       '${summary.orderCount} Orders',
+//                       style: TextStyle(
+//                         color:
+//                             summary.pendingOrders > 0
+//                                 ? AppTheme.accentOrange
+//                                 : AppTheme.successGreen,
+//                         fontWeight: FontWeight.w600,
+//                         fontSize: 12,
+//                       ),
+//                     ),
+//                   ),
+//                 ],
+//               ),
+//               const SizedBox(height: 4),
+//               Text(
+//                 ordersDayEndDone
+//                     ? 'Current session • Day End Completed'
+//                     : 'Current session • ${summary.pendingOrders} pending upload',
+//                 style: TextStyle(
+//                   color: AppTheme.getTertiaryTextColor(context),
+//                   fontSize: 13,
+//                 ),
+//               ),
+//               const SizedBox(height: 16),
+//               SizedBox(
+//                 height: 220,
+//                 child: Stack(
+//                   alignment: Alignment.center,
+//                   children: [
+//                     PieChart(
+//                       PieChartData(
+//                         sections:
+//                             hasOrderData
+//                                 ? [
+//                                   if (summary.uploadedOrders > 0)
+//                                     PieChartSectionData(
+//                                       value: summary.uploadedOrders.toDouble(),
+//                                       color: AppTheme.successGreen,
+//                                       title: '',
+//                                       radius: 42,
+//                                     ),
+//                                   if (summary.pendingOrders > 0)
+//                                     PieChartSectionData(
+//                                       value: summary.pendingOrders.toDouble(),
+//                                       color: AppTheme.accentOrange,
+//                                       title: '',
+//                                       radius: 42,
+//                                     ),
+//                                 ]
+//                                 : [
+//                                   PieChartSectionData(
+//                                     value: 1,
+//                                     color: AppTheme.getBorderColor(context),
+//                                     title: '',
+//                                     radius: 42,
+//                                   ),
+//                                 ],
+//                         sectionsSpace: hasOrderData ? 3 : 0,
+//                         centerSpaceRadius: 68,
+//                         startDegreeOffset: -90,
+//                       ),
+//                     ),
+//                     Column(
+//                       mainAxisSize: MainAxisSize.min,
+//                       children: [
+//                         Text(
+//                           _formatCompactRs(summary.totalOrderAmount),
+//                           style: TextStyle(
+//                             fontSize: 20,
+//                             fontWeight: FontWeight.bold,
+//                             color: AppTheme.getPrimaryTextColor(context),
+//                           ),
+//                         ),
+//                         const SizedBox(height: 2),
+//                         Text(
+//                           'Order Value',
+//                           style: TextStyle(
+//                             fontSize: 12,
+//                             color: AppTheme.getTertiaryTextColor(context),
+//                           ),
+//                         ),
+//                       ],
+//                     ),
+//                   ],
+//                 ),
+//               ),
+//               const SizedBox(height: 16),
+//               Row(
+//                 children: [
+//                   Expanded(
+//                     child: _buildKpiTile(
+//                       label: 'Uploaded',
+//                       value: '${summary.uploadedOrders} orders',
+//                       color: AppTheme.successGreen,
+//                     ),
+//                   ),
+//                   const SizedBox(width: 10),
+//                   Expanded(
+//                     child: _buildKpiTile(
+//                       label: 'Pending Sync',
+//                       value: '${summary.pendingOrders} orders',
+//                       color: AppTheme.accentOrange,
+//                     ),
+//                   ),
+//                 ],
+//               ),
+//               const SizedBox(height: 10),
+//               Row(
+//                 children: [
+//                   Expanded(
+//                     child: _buildKpiTile(
+//                       label: 'Total Orders',
+//                       value: _formatRs(summary.totalOrderAmount),
+//                       color: AppTheme.primaryBlue,
+//                     ),
+//                   ),
+//                   const SizedBox(width: 10),
+//                   Expanded(
+//                     child: _buildKpiTile(
+//                       label: 'Discounts',
+//                       value: _formatRs(summary.discountTotal),
+//                       color: AppTheme.errorRed,
+//                     ),
+//                   ),
+//                 ],
+//               ),
+//               const SizedBox(height: 14),
+//               _buildFooterStrip(
+//                 items: [
+//                   ('Customers', '${summary.downloadedCustomers}'),
+//                   ('Items', '${summary.downloadedItems}'),
+//                   ('Pending Sync', '${summary.pendingOrders}'),
+//                 ],
+//               ),
+//             ],
+//           ),
+//         ),
+//       ),
+//     );
+//   }
+
+//   Widget _buildCollectionsTab(
+//     DashboardSummary summary,
+//     DayEndState dayEndState,
+//   ) {
+//     final progress = summary.collectionProgressPercent;
+//     final hasData = summary.totalCollected > 0 || summary.remainingArrears > 0;
+//     final collectionsDayEndDone =
+//         dayEndState.todayStatus?.collectionsCompleted ?? false;
+
+//     return RefreshIndicator(
+//       onRefresh: _refreshDashboard,
+//       child: SingleChildScrollView(
+//         physics: const AlwaysScrollableScrollPhysics(),
+//         child: Container(
+//           decoration: AppTheme.getBusinessCardDecoration(context),
+//           padding: const EdgeInsets.all(20),
+//           child: Column(
+//             crossAxisAlignment: CrossAxisAlignment.start,
+//             children: [
+//               Row(
+//                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
+//                 children: [
+//                   Text(
+//                     'Collections Overview',
+//                     style: TextStyle(
+//                       fontSize: 19,
+//                       fontWeight: FontWeight.w600,
+//                       color: AppTheme.getPrimaryTextColor(context),
+//                     ),
+//                   ),
+//                   Container(
+//                     padding: const EdgeInsets.symmetric(
+//                       horizontal: 10,
+//                       vertical: 5,
+//                     ),
+//                     decoration: AppTheme.statusBadgeDecoration(
+//                       AppTheme.successGreen,
+//                     ),
+//                     child: Text(
+//                       '${progress.toStringAsFixed(0)}% Collected',
+//                       style: TextStyle(
+//                         color: AppTheme.successGreen,
+//                         fontWeight: FontWeight.w600,
+//                         fontSize: 12,
+//                       ),
+//                     ),
+//                   ),
+//                 ],
+//               ),
+//               const SizedBox(height: 4),
+//               Text(
+//                 collectionsDayEndDone
+//                     ? 'Current session • Day End Completed'
+//                     : 'Current session • ${summary.accountsCollected}/${summary.totalAccounts} accounts paid',
+//                 style: TextStyle(
+//                   color: AppTheme.getTertiaryTextColor(context),
+//                   fontSize: 13,
+//                 ),
+//               ),
+//               const SizedBox(height: 16),
+//               SizedBox(
+//                 height: 220,
+//                 child: Stack(
+//                   alignment: Alignment.center,
+//                   children: [
+//                     PieChart(
+//                       PieChartData(
+//                         sections:
+//                             hasData
+//                                 ? [
+//                                   if (summary.totalCollected > 0)
+//                                     PieChartSectionData(
+//                                       value: summary.totalCollected,
+//                                       color: AppTheme.successGreen,
+//                                       title: '',
+//                                       radius: 42,
+//                                     ),
+//                                   if (summary.remainingArrears > 0)
+//                                     PieChartSectionData(
+//                                       value: summary.remainingArrears,
+//                                       color: AppTheme.getBorderColor(context),
+//                                       title: '',
+//                                       radius: 42,
+//                                     ),
+//                                 ]
+//                                 : [
+//                                   PieChartSectionData(
+//                                     value: 1,
+//                                     color: AppTheme.getBorderColor(context),
+//                                     title: '',
+//                                     radius: 42,
+//                                   ),
+//                                 ],
+//                         sectionsSpace: hasData ? 3 : 0,
+//                         centerSpaceRadius: 68,
+//                         startDegreeOffset: -90,
+//                       ),
+//                     ),
+//                     Column(
+//                       mainAxisSize: MainAxisSize.min,
+//                       children: [
+//                         Text(
+//                           '${progress.toStringAsFixed(0)}%',
+//                           style: TextStyle(
+//                             fontSize: 26,
+//                             fontWeight: FontWeight.bold,
+//                             color: AppTheme.getPrimaryTextColor(context),
+//                           ),
+//                         ),
+//                         Text(
+//                           'Collected',
+//                           style: TextStyle(
+//                             fontSize: 12,
+//                             color: AppTheme.getTertiaryTextColor(context),
+//                           ),
+//                         ),
+//                       ],
+//                     ),
+//                   ],
+//                 ),
+//               ),
+//               const SizedBox(height: 16),
+//               Row(
+//                 children: [
+//                   Expanded(
+//                     child: _buildKpiTile(
+//                       label: 'Collected',
+//                       value: _formatRs(summary.totalCollected),
+//                       color: AppTheme.successGreen,
+//                     ),
+//                   ),
+//                   const SizedBox(width: 10),
+//                   Expanded(
+//                     child: _buildKpiTile(
+//                       label: 'Remaining',
+//                       value: _formatRs(summary.remainingArrears),
+//                       color: AppTheme.getTertiaryTextColor(context),
+//                     ),
+//                   ),
+//                 ],
+//               ),
+//               const SizedBox(height: 10),
+//               Row(
+//                 children: [
+//                   Expanded(
+//                     child: _buildKpiTile(
+//                       label: 'Cash',
+//                       value: _formatRs(summary.cashCollected),
+//                       color: AppTheme.primaryBlue,
+//                     ),
+//                   ),
+//                   const SizedBox(width: 10),
+//                   Expanded(
+//                     child: _buildKpiTile(
+//                       label: 'Cheque',
+//                       value: _formatRs(summary.chequeCollected),
+//                       color: AppTheme.accentOrange,
+//                     ),
+//                   ),
+//                 ],
+//               ),
+//               const SizedBox(height: 14),
+//               _buildFooterStrip(
+//                 items: [
+//                   ('Receipts', '${summary.receiptCount}'),
+//                   ('Accounts', '${summary.totalAccounts}'),
+//                   ('Target', _formatCompactRs(summary.totalArrearsTarget)),
+//                 ],
+//               ),
+//             ],
+//           ),
+//         ),
+//       ),
+//     );
+//   }
+
+//   Widget _buildKpiTile({
+//     required String label,
+//     required String value,
+//     required Color color,
+//   }) {
+//     return Container(
+//       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+//       decoration: BoxDecoration(
+//         color: AppTheme.getSurfaceColor(context),
+//         borderRadius: BorderRadius.circular(12),
+//         border: Border.all(
+//           color: AppTheme.getBorderColor(context).withValues(alpha: 0.6),
+//         ),
+//       ),
+//       child: Row(
+//         children: [
+//           Container(
+//             width: 10,
+//             height: 10,
+//             decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+//           ),
+//           const SizedBox(width: 8),
+//           Expanded(
+//             child: Column(
+//               crossAxisAlignment: CrossAxisAlignment.start,
+//               children: [
+//                 Text(
+//                   label,
+//                   style: TextStyle(
+//                     fontSize: 11,
+//                     color: AppTheme.getTertiaryTextColor(context),
+//                   ),
+//                 ),
+//                 const SizedBox(height: 2),
+//                 Text(
+//                   value,
+//                   maxLines: 1,
+//                   overflow: TextOverflow.ellipsis,
+//                   style: TextStyle(
+//                     fontSize: 13,
+//                     fontWeight: FontWeight.w600,
+//                     color: AppTheme.getPrimaryTextColor(context),
+//                   ),
+//                 ),
+//               ],
+//             ),
+//           ),
+//         ],
+//       ),
+//     );
+//   }
+
+//   Widget _buildFooterStrip({required List<(String, String)> items}) {
+//     return Container(
+//       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+//       decoration: BoxDecoration(
+//         color: AppTheme.getSurfaceColor(context),
+//         borderRadius: BorderRadius.circular(12),
+//       ),
+//       child: Row(
+//         mainAxisAlignment: MainAxisAlignment.spaceAround,
+//         children:
+//             items
+//                 .map(
+//                   (item) => Column(
+//                     mainAxisSize: MainAxisSize.min,
+//                     children: [
+//                       Text(
+//                         item.$1,
+//                         style: TextStyle(
+//                           fontSize: 11,
+//                           color: AppTheme.getTertiaryTextColor(context),
+//                         ),
+//                       ),
+//                       const SizedBox(height: 2),
+//                       Text(
+//                         item.$2,
+//                         style: TextStyle(
+//                           fontSize: 13,
+//                           fontWeight: FontWeight.bold,
+//                           color: AppTheme.getPrimaryTextColor(context),
+//                         ),
+//                       ),
+//                     ],
+//                   ),
+//                 )
+//                 .toList(),
+//       ),
+//     );
+//   }
+// }
+
 import 'package:fl_chart/fl_chart.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:logger/logger.dart';
 import 'package:mobile_sales_app/business_logic/providers/collection_provider.dart';
-import 'package:mobile_sales_app/business_logic/providers/app_database_provider.dart';
-import 'package:mobile_sales_app/core/database/app_database.dart';
+import 'package:mobile_sales_app/business_logic/providers/dashboard_provider.dart';
 import 'package:mobile_sales_app/business_logic/providers/day_end_provider.dart';
 import 'package:mobile_sales_app/business_logic/providers/downloads_provider.dart';
 import 'package:mobile_sales_app/business_logic/providers/item_provider.dart';
 import 'package:mobile_sales_app/business_logic/providers/master_data_provider.dart';
 import 'package:mobile_sales_app/core/routing/route_names.dart';
+import 'package:mobile_sales_app/repository/dashboard_repository.dart';
 import 'package:mobile_sales_app/theme/apptheme.dart';
 import 'package:mobile_sales_app/ui/widgets/app_dialogs.dart';
 import 'package:mobile_sales_app/ui/widgets/app_drawer.dart';
 import 'package:mobile_sales_app/ui/widgets/custom_button.dart';
+import 'package:mobile_sales_app/ui/widgets/new_day_checklist_sheet.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -26,13 +790,16 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen>
     with TickerProviderStateMixin {
   late TabController _tabController;
-  late Future<DashboardMetrics> _metricsFuture;
+  final NumberFormat _currencyFormat = NumberFormat('#,##0.00', 'en_US');
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
-    _metricsFuture = ref.read(appDatabaseProvider).getDashboardMetrics();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(dayEndProvider.notifier).initialize();
+      ref.invalidate(dashboardSummaryProvider);
+    });
   }
 
   @override
@@ -41,50 +808,67 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     super.dispose();
   }
 
+  String _formatRs(double amount) => 'Rs. ${_currencyFormat.format(amount)}';
+
+  String _formatCompactRs(double amount) {
+    if (amount >= 1000000) {
+      return 'Rs. ${(amount / 1000000).toStringAsFixed(2)}M';
+    }
+    if (amount >= 1000) {
+      return 'Rs. ${(amount / 1000).toStringAsFixed(1)}K';
+    }
+    return 'Rs. ${amount.toStringAsFixed(0)}';
+  }
+
+  Future<void> _refreshDashboard() async {
+    ref.invalidate(dashboardSummaryProvider);
+    await ref.read(dashboardSummaryProvider.future);
+  }
+
+  Future<void> _openDayEnd() async {
+    await context.push(RouteNames.dayEnd);
+    if (!mounted) return;
+    await ref.read(dayEndProvider.notifier).initialize();
+    ref.invalidate(dashboardSummaryProvider);
+  }
+
   Future<void> _startNewBusinessDay() async {
-    // Show confirmation dialog
-    final confirm = await AppDialogs.showConfirm(
-      context: context,
-      title: 'Start New Business Day?',
-      message:
-          'This will clear today\'s day-end completion status and reset all download statuses. You will be able to download fresh data and perform new day-end processes. Are you sure?',
-      confirmText: 'Start New Day',
-      cancelText: 'Cancel',
+    final readiness = await ref
+        .read(dayEndProvider.notifier)
+        .checkNewDayReadiness();
+    if (!mounted) return;
+
+    final action = await NewDayChecklistSheet.show(
+      context,
+      readiness: readiness,
+      salesLabel: 'Sale Orders',
     );
+    if (!mounted || action == NewDaySheetAction.none) return;
 
-    if (confirm != true) return;
-
-    // AppDialogs.showLoading(
-    //   context: context,
-    //   message: 'Starting new business day...',
-    // );
+    if (action == NewDaySheetAction.goToDayEnd) {
+      await _openDayEnd();
+      return;
+    }
 
     try {
-      final success =
-          await ref.read(dayEndProvider.notifier).startNewBusinessDay();
+      final success = await ref
+          .read(dayEndProvider.notifier)
+          .startNewBusinessDay();
 
       if (mounted) {
-        // AppDialogs.hideLoading(context);
-
         if (success) {
-          // Reset all provider states to reflect the new business day
           ref.read(masterDataProvider.notifier).resetDownloadStates();
           await ref.read(collectionProvider.notifier).resetDownloadStates();
           await ref.read(itemProvider.notifier).resetDownloadStates();
           ref.read(downloadsProvider.notifier).resetSelections();
           ref.invalidate(dayEndProvider);
+          ref.invalidate(dashboardSummaryProvider);
 
-          // Show success dialog, then navigate to Downloads
           if (!mounted) return;
-          await AppDialogs.showSuccess(
-            context: context,
-            title: 'New Business Day Started',
-            message:
-                'Day-end completion status has been cleared. You can now download fresh data and perform new transactions.',
-          );
-          if (mounted) {
-            context.push(RouteNames.downloads); // <-- Navigate to Downloads
-          }
+          await context.push(RouteNames.downloads);
+          if (!mounted) return;
+          await ref.read(dayEndProvider.notifier).initialize();
+          ref.invalidate(dashboardSummaryProvider);
         } else {
           final error = ref.read(dayEndProvider).error;
           AppDialogs.showError(
@@ -97,7 +881,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       }
     } catch (e) {
       if (mounted) {
-        // AppDialogs.hideLoading(context);
         AppDialogs.showError(
           context: context,
           title: 'Error',
@@ -112,138 +895,213 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   @override
   Widget build(BuildContext context) {
     final dayEndState = ref.watch(dayEndProvider);
-    final canStartNewDay = dayEndState.todayStatus?.isFullyCompleted ?? false;
+    final dashboardAsync = ref.watch(dashboardSummaryProvider);
+    final summaryData = dashboardAsync.valueOrNull;
+    final hasActiveData =
+        summaryData != null &&
+        (summaryData.orderCount > 0 ||
+            summaryData.downloadedItems > 0 ||
+            summaryData.receiptCount > 0 ||
+            summaryData.totalAccounts > 0);
+    final isReadyToStartNewDay =
+        (dayEndState.todayStatus?.isFullyCompleted ?? false) ||
+        (summaryData != null && !hasActiveData);
+
+    final primary = AppTheme.getPrimaryColor(context);
+    final error = AppTheme.getErrorColor(context);
+
     return Scaffold(
-      backgroundColor: AppTheme.getBackgroundColor(context),
       appBar: AppBar(
-        title: const Text('Dashboard'),
-        elevation: 0,
-        backgroundColor: AppTheme.primaryBlue,
-        foregroundColor: AppTheme.cardWhite,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Dashboard'),
+            Text(
+              DateFormat('EEE, d MMM yyyy').format(DateTime.now()),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: AppTheme.getSecondaryTextColor(context),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh Dashboard',
+            icon: Icon(
+              Icons.refresh_rounded,
+              color: AppTheme.getSecondaryTextColor(context),
+            ),
+            onPressed: _refreshDashboard,
+          ),
+          const SizedBox(width: 4),
+        ],
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
       ),
-      drawer: const AppDrawer(
-        currentRoute: RouteNames.home,
-        // userName: 'John Doe',
-        // userRole: 'Sales Manager',
-      ),
+      drawer: const AppDrawer(currentRoute: RouteNames.home),
       body: Column(
         children: [
-          // Custom Tab Bar Container
-          Container(
-            margin: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppTheme.getCardColor(context),
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: AppTheme.getPrimaryTextColor(
-                    context,
-                  ).withValues(alpha: 0.08),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
+          // Clean single-layer segmented tab switcher
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
             child: Container(
+              height: 46,
+              padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
                 color: AppTheme.getSurfaceColor(context),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
               ),
-              padding: const EdgeInsets.all(4),
               child: TabBar(
                 controller: _tabController,
                 indicator: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  color: AppTheme.primaryBlue,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                  color: AppTheme.getCardColor(context),
                   boxShadow: [
                     BoxShadow(
-                      color: AppTheme.primaryBlue.withValues(alpha: 0.3),
-                      blurRadius: 8,
+                      color: Colors.black.withValues(alpha: 0.06),
+                      blurRadius: 6,
                       offset: const Offset(0, 2),
                     ),
                   ],
                 ),
                 indicatorSize: TabBarIndicatorSize.tab,
                 dividerColor: Colors.transparent,
-                labelColor: AppTheme.cardWhite,
+                labelColor: primary,
                 unselectedLabelColor: AppTheme.getSecondaryTextColor(context),
                 labelStyle: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
                 ),
                 unselectedLabelStyle: const TextStyle(
-                  fontSize: 14,
+                  fontSize: 13.5,
                   fontWeight: FontWeight.w500,
                 ),
                 tabs: const [
                   Tab(
-                    text: 'Sales Target',
-                    icon: Icon(Icons.trending_up, size: 20),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.shopping_bag_outlined, size: 17),
+                        SizedBox(width: 6),
+                        Text('Sale Orders'),
+                      ],
+                    ),
                   ),
                   Tab(
-                    text: 'Collections',
-                    icon: Icon(Icons.pie_chart, size: 20),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.pie_chart_outline_rounded, size: 17),
+                        SizedBox(width: 6),
+                        Text('Collections'),
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
           ),
 
-          // Tab Bar View Content
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: TabBarView(
-                controller: _tabController,
-                children: [
-                  _buildDashboardChart(isCollections: false),
-                  _buildDashboardChart(isCollections: true),
-                ],
+              child: dashboardAsync.when(
+                loading: () => Center(
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    color: primary,
+                  ),
+                ),
+                error: (_, __) => Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 56,
+                        height: 56,
+                        decoration: AppTheme.getTonalIconDecoration(
+                          context,
+                          error,
+                          radius: 16,
+                        ),
+                        child: Icon(
+                          Icons.error_outline_rounded,
+                          size: 28,
+                          color: error,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        'Failed to load dashboard data',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 12),
+                      TextButton.icon(
+                        onPressed: _refreshDashboard,
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                        label: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                ),
+                data: (summary) => TabBarView(
+                  controller: _tabController,
+                  children: [
+                    _buildSaleOrdersTab(summary, dayEndState),
+                    _buildCollectionsTab(summary, dayEndState),
+                  ],
+                ),
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 16.0,
-              vertical: 12.0,
+
+          // Sticky modern action footer
+          Container(
+            decoration: BoxDecoration(
+              color: AppTheme.getCardColor(context),
+              border: Border(
+                top: BorderSide(color: AppTheme.getBorderColor(context)),
+              ),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                Expanded(
-                  child: CustomButton(
-                    label: 'New Day',
-                    prefixIcon: Icons.play_circle_fill,
-                    backgroundColor: AppTheme.primaryBlue,
-                    onPressed: () {
-                      _startNewBusinessDay();
-                    },
-                  ),
-                ),
-                if (canStartNewDay) ...[
-                  SizedBox(
-                    width: double.infinity,
-                    child: CustomButton(
-                      label: 'Start New Business Day',
-                      prefixIcon: Icons.refresh,
-                      backgroundColor: AppTheme.successGreen,
-                      onPressed: _startNewBusinessDay,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                const SizedBox(width: 16),
-                Expanded(
-                  child: CustomButton(
-                    label: 'Day End',
-                    backgroundColor: AppTheme.accentOrange,
-                    prefixIcon: Icons.flag,
-                    onPressed: () {
-                      context.push(RouteNames.dayEnd);
-                    },
-                  ),
-                ),
-              ],
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: isReadyToStartNewDay
+                    ? CustomButton(
+                        label: 'Start New Day',
+                        fullWidth: true,
+                        prefixIcon: Icons.play_arrow_rounded,
+                        backgroundColor: AppTheme.successGreen,
+                        onPressed: _startNewBusinessDay,
+                      )
+                    : Row(
+                        children: [
+                          Expanded(
+                            child: CustomButton(
+                              label: 'New Day',
+                              style: ButtonType.outlined,
+                              prefixIcon: Icons.refresh_rounded,
+                              onPressed: _startNewBusinessDay,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            flex: 2,
+                            child: CustomButton(
+                              label: 'Day End',
+                              backgroundColor: AppTheme.accentOrange,
+                              prefixIcon: Icons.flag_rounded,
+                              onPressed: _openDayEnd,
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
             ),
           ),
         ],
@@ -251,538 +1109,439 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     );
   }
 
-  Widget _buildDashboardChart({required bool isCollections}) {
-    return FutureBuilder<DashboardMetrics>(
-      future: _metricsFuture,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError || !snapshot.hasData) {
-          return Center(
-            child: Text(
-              'Dashboard data is unavailable',
-              style: TextStyle(color: AppTheme.getSecondaryTextColor(context)),
-            ),
-          );
-        }
-        final metrics = snapshot.data!;
-        final values =
-            isCollections ? metrics.dailyCollections : metrics.dailySales;
-        final total =
-            isCollections ? metrics.totalCollections : metrics.totalSales;
-        final maxValue = values.fold<double>(
-          0,
-          (maximum, value) => value > maximum ? value : maximum,
-        );
-        final chartMax = maxValue == 0 ? 1.0 : maxValue * 1.25;
-        final today = DateTime.now();
-        final start = DateTime(
-          today.year,
-          today.month,
-          today.day,
-        ).subtract(const Duration(days: 6));
-        return Container(
-          decoration: AppTheme.getBusinessCardDecoration(context),
+  Widget _buildSaleOrdersTab(
+    DashboardSummary summary,
+    DayEndState dayEndState,
+  ) {
+    final hasOrderData =
+        summary.uploadedOrders > 0 || summary.pendingOrders > 0;
+    final ordersDayEndDone = dayEndState.todayStatus?.salesCompleted ?? false;
+
+    final primary = AppTheme.getPrimaryColor(context);
+    final success = AppTheme.getSuccessColor(context);
+    final accent = AppTheme.getAccentColor(context);
+    final error = AppTheme.getErrorColor(context);
+    final hasPending = summary.pendingOrders > 0;
+
+    return RefreshIndicator(
+      onRefresh: _refreshDashboard,
+      color: primary,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Container(
+          decoration: AppTheme.getCardDecoration(context),
           padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                isCollections
-                    ? 'Collections (Last 7 Days)'
-                    : 'Sales (Last 7 Days)',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.getPrimaryTextColor(context),
-                ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Sale Orders Overview',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                  Text(
+                    '${summary.orderCount} Orders',
+                    style: TextStyle(
+                      color: hasPending ? accent : success,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 4),
               Text(
-                '${isCollections ? 'Collected' : 'Sales'}: ${total.toStringAsFixed(2)}',
+                ordersDayEndDone
+                    ? 'Current session · Day End completed'
+                    : 'Current session · ${summary.pendingOrders} pending upload',
                 style: TextStyle(
                   color: AppTheme.getTertiaryTextColor(context),
-                  fontSize: 14,
+                  fontSize: 12.5,
                 ),
               ),
               const SizedBox(height: 20),
-              Expanded(
-                child: BarChart(
-                  BarChartData(
-                    maxY: chartMax,
-                    borderData: FlBorderData(show: false),
-                    gridData: const FlGridData(show: false),
-                    titlesData: FlTitlesData(
-                      topTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false),
-                      ),
-                      rightTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false),
-                      ),
-                      leftTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false),
-                      ),
-                      bottomTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          getTitlesWidget: (value, meta) {
-                            final date = start.add(
-                              Duration(days: value.toInt()),
-                            );
-                            return SideTitleWidget(
-                              meta: meta,
-                              child: Text(
-                                '${date.day}/${date.month}',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: AppTheme.getTertiaryTextColor(context),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                    barGroups:
-                        values.asMap().entries.map((entry) {
-                          return BarChartGroupData(
-                            x: entry.key,
-                            barRods: [
-                              BarChartRodData(
-                                toY: entry.value,
-                                width: 22,
-                                color:
-                                    isCollections
-                                        ? AppTheme.successGreen
-                                        : AppTheme.primaryBlue,
-                                borderRadius: const BorderRadius.vertical(
-                                  top: Radius.circular(6),
-                                ),
-                              ),
-                            ],
-                          );
-                        }).toList(),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                isCollections
-                    ? 'Receipts recorded: ${metrics.dailyCollections.where((value) => value > 0).length}'
-                    : 'Orders recorded: ${metrics.orderCount}',
-                style: TextStyle(
-                  color: AppTheme.getSecondaryTextColor(context),
-                  fontSize: 13,
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
 
-  // ignore: unused_element
-  Widget _buildCollectionsChart() {
-    return Container(
-      decoration: AppTheme.getBusinessCardDecoration(
-        context,
-      ), // Fixed: Using context-aware method
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Collections Overview',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.getPrimaryTextColor(context),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: AppTheme.statusBadgeDecoration(
-                  AppTheme.successGreen,
-                ),
-                child: Text(
-                  '↑ 12%',
-                  style: TextStyle(
-                    color: AppTheme.successGreen,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Monthly performance',
-            style: TextStyle(
-              color: AppTheme.getTertiaryTextColor(context),
-              fontSize: 14,
-            ),
-          ),
-          const SizedBox(height: 20),
-          SizedBox(
-            height: 280,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 20),
-              child: BarChart(
-                BarChartData(
-                  alignment: BarChartAlignment.spaceAround,
-                  maxY: 16,
-                  barTouchData: BarTouchData(
-                    touchTooltipData: BarTouchTooltipData(
-                      tooltipBorderRadius: BorderRadius.circular(8),
-                      getTooltipColor:
-                          (group) => AppTheme.getPrimaryTextColor(
-                            context,
-                          ).withValues(alpha: 0.8),
-                      getTooltipItem: (group, groupIndex, rod, rodIndex) {
-                        return BarTooltipItem(
-                          '\$${rod.toY.round()}K',
-                          TextStyle(
-                            color: AppTheme.cardWhite,
-                            fontWeight: FontWeight.bold,
+              // Refined slimmer donut ring
+              SizedBox(
+                height: 200,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    PieChart(
+                      PieChartData(
+                        sections: hasOrderData
+                            ? [
+                                if (summary.uploadedOrders > 0)
+                                  PieChartSectionData(
+                                    value: summary.uploadedOrders.toDouble(),
+                                    color: success,
+                                    title: '',
+                                    radius: 26,
+                                  ),
+                                if (summary.pendingOrders > 0)
+                                  PieChartSectionData(
+                                    value: summary.pendingOrders.toDouble(),
+                                    color: accent,
+                                    title: '',
+                                    radius: 26,
+                                  ),
+                              ]
+                            : [
+                                PieChartSectionData(
+                                  value: 1,
+                                  color: AppTheme.getBorderColor(context),
+                                  title: '',
+                                  radius: 26,
+                                ),
+                              ],
+                        sectionsSpace: hasOrderData ? 3 : 0,
+                        centerSpaceRadius: 68,
+                        startDegreeOffset: -90,
+                      ),
+                    ),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _formatCompactRs(summary.totalOrderAmount),
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.4,
+                            color: AppTheme.getPrimaryTextColor(context),
                           ),
-                        );
-                      },
-                    ),
-                  ),
-                  titlesData: FlTitlesData(
-                    show: true,
-                    rightTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    topTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    bottomTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        reservedSize: 30,
-                        getTitlesWidget: (double value, TitleMeta meta) {
-                          final style = TextStyle(
-                            color: AppTheme.getTertiaryTextColor(context),
-                            fontWeight: FontWeight.w500,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Order Value',
+                          style: TextStyle(
                             fontSize: 12,
-                          );
-                          Widget text;
-                          switch (value.toInt()) {
-                            case 0:
-                              text = Text('Jan', style: style);
-                              break;
-                            case 1:
-                              text = Text('Feb', style: style);
-                              break;
-                            case 2:
-                              text = Text('Mar', style: style);
-                              break;
-                            case 3:
-                              text = Text('Apr', style: style);
-                              break;
-                            case 4:
-                              text = Text('May', style: style);
-                              break;
-                            case 5:
-                              text = Text('Jun', style: style);
-                              break;
-                            default:
-                              text = Text('', style: style);
-                              break;
-                          }
-                          return SideTitleWidget(
-                            meta: meta,
-                            space: 8,
-                            child: text,
-                          );
-                        },
-                      ),
-                    ),
-                    leftTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        reservedSize: 40,
-                        interval: 4,
-                        getTitlesWidget: (double value, TitleMeta meta) {
-                          return SideTitleWidget(
-                            meta: meta,
-                            space: 8,
-                            child: Text(
-                              '\$${value.toInt()}K',
-                              style: TextStyle(
-                                color: AppTheme.getTertiaryTextColor(context),
-                                fontWeight: FontWeight.w500,
-                                fontSize: 12,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                  borderData: FlBorderData(show: false),
-                  barGroups: [
-                    BarChartGroupData(
-                      x: 0,
-                      barRods: [
-                        BarChartRodData(
-                          toY: 8,
-                          color: AppTheme.primaryBlue,
-                          width: 22,
-                          borderRadius: const BorderRadius.vertical(
-                            top: Radius.circular(6),
-                          ),
-                        ),
-                      ],
-                    ),
-                    BarChartGroupData(
-                      x: 1,
-                      barRods: [
-                        BarChartRodData(
-                          toY: 10,
-                          color: AppTheme.primaryBlueLight,
-                          width: 22,
-                          borderRadius: const BorderRadius.vertical(
-                            top: Radius.circular(6),
-                          ),
-                        ),
-                      ],
-                    ),
-                    BarChartGroupData(
-                      x: 2,
-                      barRods: [
-                        BarChartRodData(
-                          toY: 14,
-                          color: AppTheme.primaryBlue,
-                          width: 22,
-                          borderRadius: const BorderRadius.vertical(
-                            top: Radius.circular(6),
-                          ),
-                        ),
-                      ],
-                    ),
-                    BarChartGroupData(
-                      x: 3,
-                      barRods: [
-                        BarChartRodData(
-                          toY: 12,
-                          color: AppTheme.primaryBlueLight,
-                          width: 22,
-                          borderRadius: const BorderRadius.vertical(
-                            top: Radius.circular(6),
-                          ),
-                        ),
-                      ],
-                    ),
-                    BarChartGroupData(
-                      x: 4,
-                      barRods: [
-                        BarChartRodData(
-                          toY: 9,
-                          color: AppTheme.primaryBlue,
-                          width: 22,
-                          borderRadius: const BorderRadius.vertical(
-                            top: Radius.circular(6),
-                          ),
-                        ),
-                      ],
-                    ),
-                    BarChartGroupData(
-                      x: 5,
-                      barRods: [
-                        BarChartRodData(
-                          toY: 15,
-                          color: AppTheme.primaryBlueLight,
-                          width: 22,
-                          borderRadius: const BorderRadius.vertical(
-                            top: Radius.circular(6),
+                            color: AppTheme.getTertiaryTextColor(context),
                           ),
                         ),
                       ],
                     ),
                   ],
-                  gridData: FlGridData(
-                    show: true,
-                    drawHorizontalLine: true,
-                    drawVerticalLine: false,
-                    horizontalInterval: 4,
-                    getDrawingHorizontalLine: (value) {
-                      return FlLine(
-                        color: AppTheme.getBorderColor(
-                          context,
-                        ).withValues(alpha: 0.5),
-                        strokeWidth: 1,
-                      );
-                    },
-                  ),
                 ),
               ),
-            ),
+              const SizedBox(height: 20),
+
+              // Clean 2x2 metric matrix (no nested boxes or dot clutter)
+              const Divider(height: 1),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildMetricCell(
+                      label: 'Uploaded',
+                      value: '${summary.uploadedOrders} orders',
+                      accentColor: success,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: _buildMetricCell(
+                      label: 'Pending Sync',
+                      value: '${summary.pendingOrders} orders',
+                      accentColor: accent,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildMetricCell(
+                      label: 'Total Orders',
+                      value: _formatRs(summary.totalOrderAmount),
+                      accentColor: primary,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: _buildMetricCell(
+                      label: 'Discounts',
+                      value: _formatRs(summary.discountTotal),
+                      accentColor: error,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+
+              _buildFooterStrip(
+                items: [
+                  ('Customers', '${summary.downloadedCustomers}'),
+                  ('Items', '${summary.downloadedItems}'),
+                  ('Pending Sync', '${summary.pendingOrders}'),
+                ],
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 
-  // ignore: unused_element
-  Widget _buildSalesTargetChart() {
-    return Container(
-      decoration: AppTheme.getBusinessCardDecoration(
-        context,
-      ), // Fixed: Using context-aware method
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  Widget _buildCollectionsTab(
+    DashboardSummary summary,
+    DayEndState dayEndState,
+  ) {
+    final progress = summary.collectionProgressPercent;
+    final hasData = summary.totalCollected > 0 || summary.remainingArrears > 0;
+    final collectionsDayEndDone =
+        dayEndState.todayStatus?.collectionsCompleted ?? false;
+
+    final primary = AppTheme.getPrimaryColor(context);
+    final success = AppTheme.getSuccessColor(context);
+    final accent = AppTheme.getAccentColor(context);
+
+    return RefreshIndicator(
+      onRefresh: _refreshDashboard,
+      color: primary,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Container(
+          decoration: AppTheme.getCardDecoration(context),
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Collections Overview',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                  Text(
+                    '${progress.toStringAsFixed(0)}% Collected',
+                    style: TextStyle(
+                      color: success,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
               Text(
-                'Sales Target',
+                collectionsDayEndDone
+                    ? 'Current session · Day End completed'
+                    : 'Current session · ${summary.accountsCollected}/${summary.totalAccounts} accounts paid',
                 style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.getPrimaryTextColor(context),
+                  color: AppTheme.getTertiaryTextColor(context),
+                  fontSize: 12.5,
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
+              const SizedBox(height: 20),
+
+              SizedBox(
+                height: 200,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    PieChart(
+                      PieChartData(
+                        sections: hasData
+                            ? [
+                                if (summary.totalCollected > 0)
+                                  PieChartSectionData(
+                                    value: summary.totalCollected,
+                                    color: success,
+                                    title: '',
+                                    radius: 26,
+                                  ),
+                                if (summary.remainingArrears > 0)
+                                  PieChartSectionData(
+                                    value: summary.remainingArrears,
+                                    color: AppTheme.getBorderColor(context),
+                                    title: '',
+                                    radius: 26,
+                                  ),
+                              ]
+                            : [
+                                PieChartSectionData(
+                                  value: 1,
+                                  color: AppTheme.getBorderColor(context),
+                                  title: '',
+                                  radius: 26,
+                                ),
+                              ],
+                        sectionsSpace: hasData ? 3 : 0,
+                        centerSpaceRadius: 68,
+                        startDegreeOffset: -90,
+                      ),
+                    ),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${progress.toStringAsFixed(0)}%',
+                          style: TextStyle(
+                            fontSize: 26,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.5,
+                            color: AppTheme.getPrimaryTextColor(context),
+                          ),
+                        ),
+                        Text(
+                          'Collected',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.getTertiaryTextColor(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-                decoration: AppTheme.statusBadgeDecoration(
-                  AppTheme.successGreen,
-                ),
-                child: Text(
-                  '70% Complete',
-                  style: TextStyle(
-                    color: AppTheme.successGreen,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12,
+              ),
+              const SizedBox(height: 20),
+
+              const Divider(height: 1),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildMetricCell(
+                      label: 'Collected',
+                      value: _formatRs(summary.totalCollected),
+                      accentColor: success,
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: _buildMetricCell(
+                      label: 'Remaining',
+                      value: _formatRs(summary.remainingArrears),
+                      accentColor: AppTheme.getSecondaryTextColor(context),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildMetricCell(
+                      label: 'Cash',
+                      value: _formatRs(summary.cashCollected),
+                      accentColor: primary,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: _buildMetricCell(
+                      label: 'Cheque',
+                      value: _formatRs(summary.chequeCollected),
+                      accentColor: accent,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+
+              _buildFooterStrip(
+                items: [
+                  ('Receipts', '${summary.receiptCount}'),
+                  ('Accounts', '${summary.totalAccounts}'),
+                  ('Target', _formatCompactRs(summary.totalArrearsTarget)),
+                ],
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            'Current month progress',
-            style: TextStyle(
-              color: AppTheme.getTertiaryTextColor(context),
-              fontSize: 14,
-            ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMetricCell({
+    required String label,
+    required String value,
+    required Color accentColor,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w500,
+            color: AppTheme.getTertiaryTextColor(context),
           ),
-          const SizedBox(height: 20),
-          Expanded(
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                PieChart(
-                  PieChartData(
-                    sections: [
-                      PieChartSectionData(
-                        value: 70,
-                        color: AppTheme.successGreen,
-                        title: '',
-                        radius: 60,
-                      ),
-                      PieChartSectionData(
-                        value: 30,
-                        color: AppTheme.getBorderColor(context),
-                        title: '',
-                        radius: 60,
-                      ),
-                    ],
-                    sectionsSpace: 4,
-                    centerSpaceRadius: 80,
-                    startDegreeOffset: -90,
-                  ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: accentColor,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFooterStrip({required List<(String, String)> items}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      decoration: BoxDecoration(
+        color: AppTheme.getSurfaceColor(context),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            for (int i = 0; i < items.length; i++) ...[
+              if (i > 0)
+                VerticalDivider(
+                  width: 16,
+                  thickness: 1,
+                  color: AppTheme.getBorderColor(context),
                 ),
-                Column(
+              Expanded(
+                child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      '70%',
+                      items[i].$1,
                       style: TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
-                        color: AppTheme.getPrimaryTextColor(context),
+                        fontSize: 11,
+                        color: AppTheme.getTertiaryTextColor(context),
                       ),
                     ),
+                    const SizedBox(height: 2),
                     Text(
-                      'Achieved',
+                      items[i].$2,
                       style: TextStyle(
-                        fontSize: 14,
-                        color: AppTheme.getTertiaryTextColor(context),
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.getPrimaryTextColor(context),
                       ),
                     ),
                   ],
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _buildLegendItem('Achieved', AppTheme.successGreen, '\$35K'),
-              _buildLegendItem(
-                'Remaining',
-                AppTheme.getBorderColor(context),
-                '\$15K',
               ),
             ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildLegendItem(String label, Color color, String value) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 12,
-          height: 12,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(6),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                color: AppTheme.getTertiaryTextColor(context),
-              ),
-            ),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: AppTheme.getPrimaryTextColor(context),
-              ),
-            ),
           ],
         ),
-      ],
+      ),
     );
   }
 }

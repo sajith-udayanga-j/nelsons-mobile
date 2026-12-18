@@ -1,9 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
 import 'package:mobile_sales_app/business_logic/models/root.dart';
+import 'package:mobile_sales_app/business_logic/models/store.dart';
 import 'package:mobile_sales_app/business_logic/providers/collection_provider.dart';
+import 'package:mobile_sales_app/business_logic/providers/dashboard_provider.dart';
 import 'package:mobile_sales_app/business_logic/providers/day_end_provider.dart';
 import 'package:mobile_sales_app/business_logic/providers/downloads_provider.dart';
 import 'package:mobile_sales_app/business_logic/providers/item_provider.dart';
@@ -11,9 +13,6 @@ import 'package:mobile_sales_app/business_logic/providers/master_data_provider.d
 import 'package:mobile_sales_app/core/routing/route_names.dart';
 import 'package:mobile_sales_app/theme/apptheme.dart';
 import 'package:mobile_sales_app/ui/widgets/app_dialogs.dart';
-import 'package:mobile_sales_app/ui/widgets/download_tile.dart';
-import 'package:mobile_sales_app/ui/widgets/custom_searchable_dropdown.dart';
-import 'package:mobile_sales_app/business_logic/models/store.dart';
 
 class DownloadsScreen extends ConsumerStatefulWidget {
   const DownloadsScreen({super.key});
@@ -23,12 +22,15 @@ class DownloadsScreen extends ConsumerStatefulWidget {
 }
 
 class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
+  int _activeStep = 0;
+  bool _stepInitialized = false;
+
   @override
   void initState() {
     super.initState();
     _loadStores();
-    _loadRoots(); // ADD: Load roots on init
-    _initializeDayEnd(); // Initialize day end status
+    _loadRoots();
+    _initializeDayEnd();
   }
 
   void _initializeDayEnd() {
@@ -45,10 +47,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
 
   void _loadRoots() {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      // First, load local roots
       await ref.read(masterDataProvider.notifier).loadLocalRoots();
-
-      // If no local roots found, fetch from API
       final localRootsCount = ref.read(masterDataProvider).localRoots.length;
       if (localRootsCount == 0) {
         await ref.read(masterDataProvider.notifier).fetchAndSaveRoots();
@@ -56,30 +55,81 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
     });
   }
 
-  String _getTimeAgo(DateTime dateTime) {
-    final now = DateTime.now();
-    final difference = now.difference(dateTime);
+  Future<void> _startNewBusinessDay() async {
+    final confirm = await AppDialogs.showConfirm(
+      context: context,
+      title: 'Start New Business Day?',
+      message:
+          'This will clear today\'s day-end completion status and reset all download statuses. Are you sure?',
+      confirmText: 'Start New Day',
+      cancelText: 'Cancel',
+    );
 
-    if (difference.inDays > 0) {
-      return '${difference.inDays}d ago';
-    } else if (difference.inHours > 0) {
-      return '${difference.inHours}h ago';
-    } else if (difference.inMinutes > 0) {
-      return '${difference.inMinutes}m ago';
-    } else {
-      return 'Just now';
+    if (!mounted || confirm != true) return;
+
+    AppDialogs.showLoading(
+      context: context,
+      message: 'Starting new business day...',
+    );
+
+    try {
+      final success =
+          await ref.read(dayEndProvider.notifier).startNewBusinessDay();
+
+      if (mounted) {
+        AppDialogs.hideLoading(context);
+
+        if (success) {
+          ref.read(masterDataProvider.notifier).resetDownloadStates();
+          await ref.read(collectionProvider.notifier).resetDownloadStates();
+          await ref.read(itemProvider.notifier).resetDownloadStates();
+          ref.read(downloadsProvider.notifier).resetSelections();
+          ref.invalidate(dayEndProvider);
+          setState(() => _activeStep = 0);
+
+          if (!mounted) return;
+          AppDialogs.showSuccess(
+            context: context,
+            title: 'New Business Day Started',
+            message: 'You can now download fresh data for today.',
+          );
+        } else {
+          final error = ref.read(dayEndProvider).error;
+          AppDialogs.showError(
+            context: context,
+            title: 'Failed to Start New Day',
+            message: error ?? 'Failed to start new business day.',
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        AppDialogs.hideLoading(context);
+        AppDialogs.showError(
+          context: context,
+          title: 'Error',
+          message: 'An error occurred: ${e.toString()}',
+        );
+      }
+      Logger().e('Error starting new business day: $e');
     }
   }
 
+  String _getTimeAgo(DateTime dateTime) {
+    final difference = DateTime.now().difference(dateTime);
+    if (difference.inDays > 0) return '${difference.inDays}d ago';
+    if (difference.inHours > 0) return '${difference.inHours}h ago';
+    if (difference.inMinutes > 0) return '${difference.inMinutes}m ago';
+    return 'Just now';
+  }
+
   Future<void> _downloadCustomers() async {
-    // Check if ANY day end is completed
     final dayEndState = ref.read(dayEndProvider);
     if (dayEndState.todayStatus?.hasAnyCompleted ?? false) {
       AppDialogs.showError(
         context: context,
         title: 'Downloads Disabled',
-        message:
-            'Downloads are disabled because day-end has been completed today.',
+        message: 'Downloads are disabled because day-end has been completed today.',
       );
       return;
     }
@@ -102,13 +152,15 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
       await ref
           .read(masterDataProvider.notifier)
           .fetchCustomers(routeCode: selectedRoot.code);
+      if (!mounted) return;
+      AppDialogs.hideLoading(context);
+      await AppDialogs.showSuccess(
+        context: context,
+        title: 'Download Complete',
+        message: 'Customer data downloaded successfully.',
+      );
       if (mounted) {
-        AppDialogs.hideLoading(context);
-        AppDialogs.showSuccess(
-          context: context,
-          title: 'Download Complete',
-          message: 'Customer data downloaded successfully.',
-        );
+        setState(() => _activeStep = 1);
       }
     } catch (e) {
       if (mounted) {
@@ -116,51 +168,20 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
         AppDialogs.showError(
           context: context,
           title: 'Download Failed',
-          message: 'Failed to download customer data.',
+          message: 'Failed to download customer data: ${e.toString()}',
         );
       }
       Logger().e('Error downloading customers: $e');
     }
   }
 
-  Widget _buildCustomerRouteSelection(
-    List<Root> roots,
-    Root? selectedRoot,
-    bool isDisabled,
-  ) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.getCardColor(context),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: CustomSearchableDropdown<Root>(
-        labelText: 'Route for Customers',
-        prefixIcon: Icons.route,
-        items: roots,
-        itemToString: (root) => '${root.code} - ${root.description}',
-        value: selectedRoot,
-        isSearchEnabled: true,
-        searchHintText: 'Search routes...',
-        onChanged:
-            isDisabled
-                ? null
-                : (root) =>
-                    ref.read(downloadsProvider.notifier).selectRoot(root),
-      ),
-    );
-  }
-
   Future<void> _downloadSalesItems() async {
-    // Check if ANY day end is completed
     final dayEndState = ref.read(dayEndProvider);
     if (dayEndState.todayStatus?.hasAnyCompleted ?? false) {
       AppDialogs.showError(
         context: context,
         title: 'Downloads Disabled',
-        message:
-            'Downloads are disabled because day-end has been completed today.',
+        message: 'Downloads are disabled because day-end has been completed today.',
       );
       return;
     }
@@ -178,32 +199,41 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
     AppDialogs.showLoading(
       context: context,
       message:
-          'Downloading sales items for ${downloadsState.selectedSalesStore!.description}...',
+          'Downloading items for ${downloadsState.selectedSalesStore!.description}...',
     );
 
     try {
-      await ref
-          .read(itemProvider.notifier)
-          .downloadItems(
-            storeCode: downloadsState.selectedSalesStore!.code,
-            storeDescription: downloadsState.selectedSalesStore!.description,
-          );
+      await ref.read(itemProvider.notifier).downloadItems(
+        storeCode: downloadsState.selectedSalesStore!.code,
+        storeDescription: downloadsState.selectedSalesStore!.description,
+      );
+
+      if (!mounted) return;
+      AppDialogs.hideLoading(context);
+
+      final itemError = ref.read(itemProvider).error;
+      if (itemError != null) {
+        AppDialogs.showError(
+          context: context,
+          title: 'Download Failed',
+          message: itemError,
+        );
+        return;
+      }
+
+      final itemsCount =
+          await ref.read(itemProvider.notifier).getLocalItemsCount();
+      if (!mounted) return;
+
+      await AppDialogs.showSuccess(
+        context: context,
+        title: 'Download Complete',
+        message:
+            'Successfully downloaded $itemsCount items for ${downloadsState.selectedSalesStore!.description}.',
+      );
 
       if (mounted) {
-        AppDialogs.hideLoading(context);
-
-        final itemsCount =
-            await ref.read(itemProvider.notifier).getLocalItemsCount();
-
-        if (!mounted) return;
-        AppDialogs.showSuccess(
-          context: context,
-          title: 'Download Complete',
-          message:
-              'Successfully downloaded $itemsCount items for ${downloadsState.selectedSalesStore!.description}.',
-        );
-
-        ref.read(downloadsProvider.notifier).closeSalesStoreSelection();
+        setState(() => _activeStep = 2);
       }
     } catch (e) {
       if (mounted) {
@@ -218,14 +248,12 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
   }
 
   Future<void> _downloadCollectionData() async {
-    // Check if ANY day end is completed
     final dayEndState = ref.read(dayEndProvider);
     if (dayEndState.todayStatus?.hasAnyCompleted ?? false) {
       AppDialogs.showError(
         context: context,
         title: 'Downloads Disabled',
-        message:
-            'Downloads are disabled because day-end has been completed today.',
+        message: 'Downloads are disabled because day-end has been completed today.',
       );
       return;
     }
@@ -252,43 +280,37 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
     AppDialogs.showLoading(
       context: context,
       message:
-          'Downloading collection data for ${downloadsState.selectedCollectionStore!.description}...',
+          'Downloading collections for ${downloadsState.selectedCollectionStore!.description}...',
     );
 
     try {
-      // UPDATE: Pass root code to collection provider
-      await ref
-          .read(collectionProvider.notifier)
-          .downloadCollectionData(
-            storeCode: downloadsState.selectedCollectionStore!.code,
-            storeDescription:
-                downloadsState.selectedCollectionStore!.description,
-            rootCode: downloadsState.selectedRoot!.code, // ADD: Pass root code
-          );
+      await ref.read(collectionProvider.notifier).downloadCollectionData(
+        storeCode: downloadsState.selectedCollectionStore!.code,
+        storeDescription: downloadsState.selectedCollectionStore!.description,
+        rootCode: downloadsState.selectedRoot!.code,
+      );
 
-      if (mounted) {
-        AppDialogs.hideLoading(context);
+      if (!mounted) return;
+      AppDialogs.hideLoading(context);
 
-        final arrearsCount =
-            await ref.read(collectionProvider.notifier).getLocalArrearsCount();
+      final arrearsCount =
+          await ref.read(collectionProvider.notifier).getLocalArrearsCount();
+      if (!mounted) return;
 
-        if (!mounted) return;
-        AppDialogs.showSuccess(
-          context: context,
-          title: 'Download Complete',
-          message:
-              'Successfully downloaded $arrearsCount collection records for ${downloadsState.selectedCollectionStore!.description}.',
-          onPressed: () {
-            Navigator.of(context).pop(); // Close dialog first
-            // Navigate to home when OK is clicked
-            if (mounted) {
-              context.go(RouteNames.home);
-            }
-          },
-        );
-
-        ref.read(downloadsProvider.notifier).closeCollectionStoreSelection();
-      }
+      AppDialogs.showSuccess(
+        context: context,
+        title: 'Download Complete',
+        message:
+            'Successfully downloaded $arrearsCount collection records for ${downloadsState.selectedCollectionStore!.description}.',
+        onPressed: () {
+          Navigator.of(context).pop();
+          if (mounted) {
+            ref.invalidate(dashboardSummaryProvider);
+            ref.read(dayEndProvider.notifier).initialize();
+            context.go(RouteNames.home);
+          }
+        },
+      );
     } catch (e) {
       if (mounted) {
         AppDialogs.hideLoading(context);
@@ -301,579 +323,26 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
     }
   }
 
-  Widget _buildFlowIndicator() {
-    final masterDataState = ref.watch(masterDataProvider);
-    final itemState = ref.watch(itemProvider);
-    final collectionState = ref.watch(collectionProvider);
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 24),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppTheme.primaryBlue.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.primaryBlue.withValues(alpha: 0.3)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.info_outline, color: AppTheme.primaryBlue),
-              const SizedBox(width: 8),
-              Text(
-                'Download Flow',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.primaryBlue,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Sales Downloads:',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: AppTheme.getPrimaryTextColor(context),
-            ),
-          ),
-          const SizedBox(height: 8),
-          _buildFlowStep(
-            stepNumber: '1',
-            title: 'Download Customers',
-            description: 'Download customer data first',
-            isCompleted: masterDataState.customersDownloaded,
-            isActive: !masterDataState.customersDownloaded,
-          ),
-          const SizedBox(height: 8),
-          _buildFlowStep(
-            stepNumber: '2',
-            title: 'Download Sales Items',
-            description: 'Then download sales items for your store',
-            isCompleted: itemState.lastDownloadedStore != null,
-            isActive:
-                masterDataState.customersDownloaded &&
-                itemState.lastDownloadedStore == null,
-            isDisabled: !masterDataState.customersDownloaded,
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Collection Downloads:',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: AppTheme.getPrimaryTextColor(context),
-            ),
-          ),
-          const SizedBox(height: 8),
-          _buildFlowStep(
-            stepNumber: '3',
-            title: 'Download Collection Data',
-            description: 'Download receipt/collection data (optional)',
-            isCompleted: collectionState.receiptsDownloaded,
-            isActive:
-                masterDataState.customersDownloaded &&
-                !collectionState.receiptsDownloaded,
-            isDisabled: !masterDataState.customersDownloaded,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFlowStep({
-    required String stepNumber,
+  Future<void> _showPickerSheet<T>({
     required String title,
-    required String description,
-    required bool isCompleted,
-    required bool isActive,
-    bool isDisabled = false,
-  }) {
-    return Row(
-      children: [
-        Container(
-          width: 24,
-          height: 24,
-          decoration: BoxDecoration(
-            color:
-                isCompleted
-                    ? AppTheme.successGreen
-                    : isActive
-                    ? AppTheme.primaryBlue
-                    : isDisabled
-                    ? Colors.grey.withValues(alpha: 0.3)
-                    : AppTheme.primaryBlue.withValues(alpha: 0.3),
-            shape: BoxShape.circle,
-          ),
-          child: Center(
-            child:
-                isCompleted
-                    ? Icon(Icons.check, color: Colors.white, size: 16)
-                    : Text(
-                      stepNumber,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color:
-                      isDisabled
-                          ? AppTheme.getSecondaryTextColor(context)
-                          : AppTheme.getPrimaryTextColor(context),
-                ),
-              ),
-              Text(
-                description,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: AppTheme.getSecondaryTextColor(context),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildExpandedStoreDownload({
-    required List<Store> stores,
-    required List<Root> roots, // ADD: Roots parameter
-    required String title,
-    required IconData icon,
-    required Color color,
-    required Store? selectedStore,
-    required Root? selectedRoot, // ADD: Selected root parameter
-    required bool isExpanded,
-    required Function(Store?) onStoreChanged,
-    required Function(Root?) onRootChanged, // ADD: Root change callback
-    required VoidCallback onToggleExpanded,
-    required VoidCallback onDownload,
-    required bool isDownloaded,
-    required bool isDisabled,
-    String? lastDownloadedStore,
-    bool showRootSelection = false, // ADD: Flag to show/hide root selection
-    bool isDayEndCompleted = false, // ADD: Day end completion flag
-  }) {
-    // Add this check before the existing Container
-    if (showRootSelection &&
-        roots.isEmpty &&
-        !ref.watch(masterDataProvider).isLoading) {
-      return Container(
-        decoration: BoxDecoration(
-          color: AppTheme.getCardColor(context),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppTheme.errorRed.withValues(alpha: 0.3)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            children: [
-              Icon(Icons.error_outline, color: AppTheme.errorRed, size: 48),
-              const SizedBox(height: 12),
-              Text(
-                'No Routes Available',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.errorRed,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Routes are required for collection downloads. Please try again.',
-                style: TextStyle(
-                  color: AppTheme.getSecondaryTextColor(context),
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed:
-                    () =>
-                        ref
-                            .read(masterDataProvider.notifier)
-                            .fetchAndSaveRoots(),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.primaryBlue,
-                  foregroundColor: Colors.white,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.refresh),
-                    const SizedBox(width: 8),
-                    Text('Retry Fetching Routes'),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.getCardColor(context),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          // Header
-          InkWell(
-            onTap:
-                onToggleExpanded, // Always allow expansion, disable only download functionality
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
-              padding: const EdgeInsets.all(20),
-              child: Row(
-                children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      color:
-                          isDisabled
-                              ? Colors.grey.withValues(alpha: 0.1)
-                              : isDownloaded
-                              ? AppTheme.successGreen.withValues(alpha: 0.1)
-                              : color.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Icon(
-                      isDownloaded ? Icons.check : icon,
-                      color:
-                          isDisabled
-                              ? Colors.grey
-                              : isDownloaded
-                              ? AppTheme.successGreen
-                              : color,
-                      size: 28,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                            color:
-                                isDisabled
-                                    ? AppTheme.getSecondaryTextColor(context)
-                                    : AppTheme.getPrimaryTextColor(context),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          isDownloaded && lastDownloadedStore != null
-                              ? 'Downloaded: $lastDownloadedStore'
-                              : isDisabled
-                              ? isDayEndCompleted
-                                  ? 'Disabled - Day end completed'
-                                  : 'Download customers first'
-                              : '${stores.length} store(s) available',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: AppTheme.getSecondaryTextColor(context),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(
-                    isDisabled
-                        ? Icons.lock
-                        : isExpanded
-                        ? Icons.expand_less
-                        : Icons.expand_more,
-                    color:
-                        isDisabled
-                            ? Colors.grey
-                            : AppTheme.getSecondaryTextColor(context),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // Expanded Content
-          if (isExpanded && stores.isNotEmpty && !isDisabled) ...[
-            const Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Select Store',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.getPrimaryTextColor(context),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Store Selection Dropdown
-                  CustomSearchableDropdown<Store>(
-                    labelText: 'Store',
-                    items: stores,
-                    itemToString:
-                        (store) => "${store.code} - ${store.description}",
-                    value: selectedStore,
-                    isSearchEnabled: true,
-                    searchHintText: 'Search stores...',
-                    onChanged: onStoreChanged,
-                  ),
-
-                  // ROOT SELECTION (only for collection downloads)
-                  if (showRootSelection) ...[
-                    const SizedBox(height: 20),
-                    Text(
-                      'Select Route',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.getPrimaryTextColor(context),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Root Selection Dropdown
-                    CustomSearchableDropdown<Root>(
-                      labelText: 'Route',
-                      items: roots,
-                      itemToString:
-                          (root) => "${root.code} - ${root.description}",
-                      value: selectedRoot,
-                      isSearchEnabled: true,
-                      searchHintText: 'Search routes...',
-                      onChanged: onRootChanged,
-                    ),
-                  ],
-
-                  const SizedBox(height: 20),
-
-                  // Download Button
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed:
-                          (selectedStore != null &&
-                                  (!showRootSelection ||
-                                      selectedRoot != null) &&
-                                  !isDownloaded &&
-                                  !isDayEndCompleted) // Add day-end check for button only
-                              ? onDownload
-                              : null,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.primaryBlue,
-                        foregroundColor: AppTheme.cardWhite,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(isDownloaded ? Icons.check : Icons.download),
-                          const SizedBox(width: 8),
-                          Text(
-                            _getDownloadButtonText(
-                              selectedStore,
-                              selectedRoot,
-                              showRootSelection,
-                              isDownloaded,
-                              isDayEndCompleted,
-                            ),
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  // ADD: Helper method for download button text
-  String _getDownloadButtonText(
-    Store? selectedStore,
-    Root? selectedRoot,
-    bool showRootSelection,
-    bool isDownloaded,
-    bool isDayEndCompleted,
-  ) {
-    if (isDownloaded) return 'Already Downloaded';
-    if (isDayEndCompleted) return 'Downloads Disabled';
-    if (selectedStore == null) return 'Select Store First';
-    if (showRootSelection && selectedRoot == null) return 'Select Route First';
-    return 'Download Data';
-  }
-
-  Widget _buildDayEndCompletionCard() {
-    final dayEndState = ref.watch(dayEndProvider);
-    final todayStatus = dayEndState.todayStatus;
-
-    if (todayStatus == null || !todayStatus.hasAnyCompleted) {
-      return const SizedBox.shrink();
-    }
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 24),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppTheme.warningAmber.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.warningAmber.withValues(alpha: 0.3)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.block, color: AppTheme.warningAmber),
-              const SizedBox(width: 8),
-              Text(
-                'Day End Completed',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.warningAmber,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            todayStatus.isFullyCompleted
-                ? 'Both sales and collections day-end have been completed today. Downloads are disabled to prevent data conflicts.'
-                : todayStatus.salesCompleted
-                ? 'Sales day-end has been completed today. Downloads are disabled to prevent data conflicts.'
-                : 'Collections day-end has been completed today. Downloads are disabled to prevent data conflicts.',
-            style: TextStyle(
-              fontSize: 14,
-              color: AppTheme.getSecondaryTextColor(context),
-            ),
-          ),
-          const SizedBox(height: 16),
-          // Show completion status
-          if (todayStatus.salesCompleted) ...[
-            Row(
-              children: [
-                Icon(
-                  Icons.check_circle,
-                  size: 16,
-                  color: AppTheme.successGreen,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'Sales completed at ${todayStatus.salesCompletionTime ?? 'Unknown time'}',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppTheme.successGreen,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-          ],
-          if (todayStatus.collectionsCompleted) ...[
-            Row(
-              children: [
-                Icon(
-                  Icons.check_circle,
-                  size: 16,
-                  color: AppTheme.successGreen,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'Collections completed at ${todayStatus.collectionsCompletionTime ?? 'Unknown time'}',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppTheme.successGreen,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-          ],
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Icon(Icons.info_outline, size: 16, color: AppTheme.warningAmber),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'All downloads are temporarily disabled',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: AppTheme.warningAmber,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          // const SizedBox(height: 20),
-          // Center(
-          //   child: ElevatedButton.icon(
-          //     onPressed: _startNewBusinessDay,
-          //     icon: Icon(Icons.refresh, color: Colors.white),
-          //     label: Text(
-          //       'Start New Business Day',
-          //       style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-          //     ),
-          //     style: ElevatedButton.styleFrom(
-          //       backgroundColor: AppTheme.primaryBlue,
-          //       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-          //       shape: RoundedRectangleBorder(
-          //         borderRadius: BorderRadius.circular(12),
-          //       ),
-          //       elevation: 2,
-          //     ),
-          //   ),
-          // ),
-        ],
+    required List<T> items,
+    required T? selected,
+    required String Function(T) labelBuilder,
+    String Function(T)? subtitleBuilder,
+    required ValueChanged<T> onSelected,
+  }) async {
+    FocusScope.of(context).unfocus();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _TapPickerSheet<T>(
+        title: title,
+        items: items,
+        selected: selected,
+        labelBuilder: labelBuilder,
+        subtitleBuilder: subtitleBuilder,
+        onSelected: onSelected,
       ),
     );
   }
@@ -886,236 +355,752 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
     final downloadsState = ref.watch(downloadsProvider);
     final dayEndState = ref.watch(dayEndProvider);
 
-    // Check if ANY day end is completed (not just both)
     final isAnyDayEndCompleted =
         dayEndState.todayStatus?.hasAnyCompleted ?? false;
+    final customersDone = masterDataState.customersDownloaded;
+    final itemsDone = itemState.lastDownloadedStore != null;
+    final collectionsDone = collectionState.receiptsDownloaded;
+
+    if (!_stepInitialized) {
+      _stepInitialized = true;
+      if (!customersDone) {
+        _activeStep = 0;
+      } else if (!itemsDone) {
+        _activeStep = 1;
+      } else {
+        _activeStep = 2;
+      }
+    }
+
+    final roots =
+        masterDataState.localRoots
+            .map(
+              (r) => Root(
+                code: r.code,
+                description: r.description ?? '',
+              ),
+            )
+            .toList();
 
     return Scaffold(
       appBar: AppBar(title: const Text('Downloads')),
-      body: Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: SingleChildScrollView(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Day End Completion Warning (when ANY is completed)
-              if (isAnyDayEndCompleted) _buildDayEndCompletionCard(),
+              _buildStepTabs(
+                customersDone: customersDone,
+                itemsDone: itemsDone,
+                collectionsDone: collectionsDone,
+              ),
+              const SizedBox(height: 14),
 
-              // Only show flow indicator and download status if NO day-end is completed
-              if (!isAnyDayEndCompleted) ...[
-                // Flow Indicator
-                _buildFlowIndicator(),
-
-                // Download Status Info
-                if (masterDataState.customersDownloaded ||
-                    itemState.lastDownloadedStore != null ||
-                    collectionState.receiptsDownloaded) ...[
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: AppTheme.successGreen.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppTheme.successGreen),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.download_done,
-                              color: AppTheme.successGreen,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Download Status',
-                              style: TextStyle(
-                                color: AppTheme.successGreen,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        if (masterDataState.customersDownloaded) ...[
-                          Text(
-                            '✓ Customers downloaded ${masterDataState.customersDownloadedAt != null ? _getTimeAgo(masterDataState.customersDownloadedAt!) : ''}',
-                            style: TextStyle(color: AppTheme.successGreen),
-                          ),
-                        ],
-                        if (itemState.lastDownloadedStore != null) ...[
-                          Text(
-                            '✓ Sales items: ${itemState.lastDownloadedStore}',
-                            style: TextStyle(color: AppTheme.successGreen),
-                          ),
-                        ],
-                        if (collectionState.receiptsDownloaded) ...[
-                          Text(
-                            '✓ Collection data: ${collectionState.lastDownloadedStore ?? 'Downloaded'}',
-                            style: TextStyle(color: AppTheme.successGreen),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-                ],
+              if (isAnyDayEndCompleted) ...[
+                _buildCompactDayEndBanner(),
+                const SizedBox(height: 12),
               ],
 
-              // Store Loading Status
               if (masterDataState.isLoading) ...[
-                const CircularProgressIndicator(),
-                const SizedBox(height: 16),
-                const Text('Loading stores...'),
-                const SizedBox(height: 32),
+                const LinearProgressIndicator(),
+                const SizedBox(height: 10),
               ],
-
-              // Error Message
               if (masterDataState.error != null) ...[
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppTheme.errorRed.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppTheme.errorRed),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.error, color: AppTheme.errorRed),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          masterDataState.error!,
-                          style: TextStyle(color: AppTheme.errorRed),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: _loadStores,
-                  child: const Text('Retry'),
-                ),
-                const SizedBox(height: 32),
+                _buildErrorBanner(masterDataState.error!),
+                const SizedBox(height: 12),
               ],
 
-              // Step 1: Download Customers
-              _buildCustomerRouteSelection(
-                masterDataState.localRoots
-                    .map(
-                      (rootData) => Root(
-                        code: rootData.code,
-                        description: rootData.description ?? '',
-                      ),
-                    )
-                    .toList(),
-                downloadsState.selectedRoot,
-                masterDataState.customersDownloaded || isAnyDayEndCompleted,
-              ),
-              DownloadTile(
-                icon: Icons.people,
-                color: AppTheme.successGreen,
-                title: 'Step 1: Download Customers',
-                subtitle:
-                    masterDataState.customersDownloaded
-                        ? 'Completed ${masterDataState.customersDownloadedAt != null ? _getTimeAgo(masterDataState.customersDownloadedAt!) : ''}'
-                        : isAnyDayEndCompleted
-                        ? 'Disabled - Day end completed'
-                        : 'Required first step for sales downloads',
-                onTap:
-                    (masterDataState.customersDownloaded ||
-                            isAnyDayEndCompleted ||
-                            downloadsState.selectedRoot == null)
-                        ? null
-                        : _downloadCustomers,
-                isCompleted: masterDataState.customersDownloaded,
-                isDisabled:
-                    masterDataState.customersDownloaded || isAnyDayEndCompleted,
-              ),
-
-              const SizedBox(height: 24),
-
-              // Step 2: Sales Items Download
-              _buildExpandedStoreDownload(
-                stores: masterDataState.stores,
-                roots:
-                    masterDataState.localRoots
-                        .map(
-                          (rootData) => Root(
-                            code: rootData.code,
-                            description: rootData.description ?? '',
-                          ),
-                        )
-                        .toList(),
-                title: 'Step 2: Sales Items Download',
-                icon: Icons.shopping_cart,
-                color: AppTheme.primaryBlue,
-                selectedStore: downloadsState.selectedSalesStore,
-                selectedRoot: null,
-                isExpanded: downloadsState.isSalesStoreSelectionExpanded,
-                onStoreChanged:
-                    (store) => ref
-                        .read(downloadsProvider.notifier)
-                        .selectSalesStore(store),
-                onRootChanged: (root) => {},
-                onToggleExpanded:
-                    () =>
-                        ref
-                            .read(downloadsProvider.notifier)
-                            .toggleSalesStoreExpansion(),
-                onDownload: _downloadSalesItems,
-                isDownloaded: itemState.lastDownloadedStore != null,
-                isDisabled:
-                    !masterDataState
-                        .customersDownloaded, // Remove day-end check for expansion
-                lastDownloadedStore: itemState.lastDownloadedStore,
-                showRootSelection: false,
-                isDayEndCompleted: isAnyDayEndCompleted,
-              ),
-
-              const SizedBox(height: 24),
-
-              // Step 3: Collection Data Download
-              _buildExpandedStoreDownload(
-                stores: masterDataState.stores,
-                roots:
-                    masterDataState.localRoots
-                        .map(
-                          (rootData) => Root(
-                            code: rootData.code,
-                            description: rootData.description ?? '',
-                          ),
-                        )
-                        .toList(),
-                title: 'Step 3: Collection Data Download',
-                icon: Icons.receipt_long,
-                color: AppTheme.errorRed,
-                selectedStore: downloadsState.selectedCollectionStore,
-                selectedRoot: downloadsState.selectedRoot,
-                isExpanded: downloadsState.isCollectionStoreSelectionExpanded,
-                onStoreChanged:
-                    (store) => ref
-                        .read(downloadsProvider.notifier)
-                        .selectCollectionStore(store),
-                onRootChanged:
-                    (root) =>
-                        ref.read(downloadsProvider.notifier).selectRoot(root),
-                onToggleExpanded:
-                    () =>
-                        ref
-                            .read(downloadsProvider.notifier)
-                            .toggleCollectionStoreExpansion(),
-                onDownload: _downloadCollectionData,
-                isDownloaded: collectionState.receiptsDownloaded,
-                isDisabled:
-                    !masterDataState
-                        .customersDownloaded, // Remove day-end check for expansion
-                lastDownloadedStore: collectionState.lastDownloadedStore,
-                showRootSelection: true,
-                isDayEndCompleted: isAnyDayEndCompleted,
+              Expanded(
+                child: SingleChildScrollView(
+                  child: _buildActiveStepContent(
+                    masterDataState: masterDataState,
+                    itemState: itemState,
+                    collectionState: collectionState,
+                    downloadsState: downloadsState,
+                    roots: roots,
+                    isAnyDayEndCompleted: isAnyDayEndCompleted,
+                  ),
+                ),
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStepTabs({
+    required bool customersDone,
+    required bool itemsDone,
+    required bool collectionsDone,
+  }) {
+    final steps = [
+      (index: 0, label: 'Customers', done: customersDone, icon: Icons.people),
+      (index: 1, label: 'Items', done: itemsDone, icon: Icons.shopping_cart),
+      (
+        index: 2,
+        label: 'Collections',
+        done: collectionsDone,
+        icon: Icons.receipt_long,
+      ),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: AppTheme.getCardColor(context),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.getBorderColor(context)),
+      ),
+      child: Row(
+        children:
+            steps.map((s) {
+              final isSelected = _activeStep == s.index;
+              final color =
+                  s.done
+                      ? AppTheme.successGreen
+                      : isSelected
+                      ? AppTheme.primaryBlue
+                      : AppTheme.getSecondaryTextColor(context);
+
+              return Expanded(
+                child: InkWell(
+                  onTap: () => setState(() => _activeStep = s.index),
+                  borderRadius: BorderRadius.circular(10),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 10,
+                      horizontal: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color:
+                          isSelected
+                              ? color.withValues(alpha: 0.12)
+                              : Colors.transparent,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          s.done ? Icons.check_circle : s.icon,
+                          size: 20,
+                          color: color,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${s.index + 1}. ${s.label}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight:
+                                isSelected ? FontWeight.bold : FontWeight.w500,
+                            color: color,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+      ),
+    );
+  }
+
+  Widget _buildCompactDayEndBanner() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: AppTheme.warningAmber.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.warningAmber.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.lock_clock, color: AppTheme.warningAmber, size: 22),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Day-end completed today. Start a new business day to download.',
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+                color: AppTheme.getPrimaryTextColor(context),
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: _startNewBusinessDay,
+            child: const Text('New Day'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildErrorBanner(String error) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppTheme.errorRed.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppTheme.errorRed.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.error_outline, color: AppTheme.errorRed, size: 20),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              error,
+              style: TextStyle(fontSize: 12.5, color: AppTheme.errorRed),
+            ),
+          ),
+          TextButton(onPressed: _loadStores, child: const Text('Retry')),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActiveStepContent({
+    required MasterDataState masterDataState,
+    required ItemState itemState,
+    required CollectionState collectionState,
+    required DownloadsState downloadsState,
+    required List<Root> roots,
+    required bool isAnyDayEndCompleted,
+  }) {
+    switch (_activeStep) {
+      case 0:
+        final done = masterDataState.customersDownloaded;
+        final selectedRoot = downloadsState.selectedRoot;
+        return _buildStepCard(
+          icon: Icons.people,
+          accentColor: AppTheme.successGreen,
+          title: 'Download Customers',
+          subtitle:
+              done
+                  ? 'Downloaded ${masterDataState.customersDownloadedAt != null ? _getTimeAgo(masterDataState.customersDownloadedAt!) : ''}'
+                  : 'Select a route and download customer data first.',
+          isCompleted: done,
+          body: [
+            if (roots.isEmpty && !masterDataState.isLoading)
+              OutlinedButton.icon(
+                onPressed:
+                    () => ref.read(masterDataProvider.notifier).fetchAndSaveRoots(),
+                icon: const Icon(Icons.refresh),
+                label: const Text('Retry Fetching Routes'),
+              )
+            else
+              _buildPickerTile(
+                label: 'Route for Customers',
+                valueText:
+                    selectedRoot != null
+                        ? '${selectedRoot.code} - ${selectedRoot.description}'
+                        : null,
+                placeholder: 'Tap to select route',
+                icon: Icons.route_outlined,
+                enabled: !done && !isAnyDayEndCompleted,
+                onTap:
+                    () => _showPickerSheet<Root>(
+                      title: 'Select Route',
+                      items: roots,
+                      selected: selectedRoot,
+                      labelBuilder: (r) => r.description,
+                      subtitleBuilder: (r) => 'Route: ${r.code}',
+                      onSelected:
+                          (r) => ref
+                              .read(downloadsProvider.notifier)
+                              .selectRoot(r),
+                    ),
+              ),
+          ],
+          buttonLabel:
+              done
+                  ? 'Customers Downloaded'
+                  : isAnyDayEndCompleted
+                  ? 'Downloads Disabled'
+                  : selectedRoot == null
+                  ? 'Select Route First'
+                  : 'Download Customers',
+          onPressed:
+              (!done && !isAnyDayEndCompleted && selectedRoot != null)
+                  ? _downloadCustomers
+                  : null,
+        );
+
+      case 1:
+        final customersDone = masterDataState.customersDownloaded;
+        final itemsDone = itemState.lastDownloadedStore != null;
+        final selectedStore = downloadsState.selectedSalesStore;
+        return _buildStepCard(
+          icon: Icons.shopping_cart,
+          accentColor: AppTheme.primaryBlue,
+          title: 'Download Sales Items',
+          subtitle:
+              itemsDone
+                  ? 'Downloaded for ${itemState.lastDownloadedStore}'
+                  : !customersDone
+                  ? 'Complete Step 1 (Customers) first.'
+                  : 'Tap below to choose your store and download items.',
+          isCompleted: itemsDone,
+          body: [
+            _buildPickerTile(
+              label: 'Store',
+              valueText:
+                  selectedStore != null
+                      ? '${selectedStore.code} - ${selectedStore.description}'
+                      : null,
+              placeholder: 'Tap to select store',
+              icon: Icons.store_outlined,
+              enabled: customersDone && !isAnyDayEndCompleted,
+              onTap:
+                  () => _showPickerSheet<Store>(
+                    title: 'Select Store',
+                    items: masterDataState.stores,
+                    selected: selectedStore,
+                    labelBuilder: (s) => s.description,
+                    subtitleBuilder: (s) => 'Code: ${s.code}',
+                    onSelected:
+                        (s) => ref
+                            .read(downloadsProvider.notifier)
+                            .selectSalesStore(s),
+                  ),
+            ),
+          ],
+          buttonLabel:
+              itemsDone
+                  ? 'Items Downloaded'
+                  : isAnyDayEndCompleted
+                  ? 'Downloads Disabled'
+                  : !customersDone
+                  ? 'Download Customers First'
+                  : selectedStore == null
+                  ? 'Select Store First'
+                  : 'Download Sales Items',
+          onPressed:
+              (customersDone &&
+                      !isAnyDayEndCompleted &&
+                      !itemsDone &&
+                      selectedStore != null)
+                  ? _downloadSalesItems
+                  : null,
+        );
+
+      default:
+        final customersDone = masterDataState.customersDownloaded;
+        final collectionsDone = collectionState.receiptsDownloaded;
+        final selectedStore = downloadsState.selectedCollectionStore;
+        final selectedRoot = downloadsState.selectedRoot;
+        return _buildStepCard(
+          icon: Icons.receipt_long,
+          accentColor: AppTheme.accentOrange,
+          title: 'Download Collection Data',
+          subtitle:
+              collectionsDone
+                  ? 'Downloaded for ${collectionState.lastDownloadedStore ?? ''}'
+                  : !customersDone
+                  ? 'Complete Step 1 (Customers) first.'
+                  : 'Select store & route (optional for collections).',
+          isCompleted: collectionsDone,
+          body: [
+            _buildPickerTile(
+              label: 'Store',
+              valueText:
+                  selectedStore != null
+                      ? '${selectedStore.code} - ${selectedStore.description}'
+                      : null,
+              placeholder: 'Tap to select store',
+              icon: Icons.store_outlined,
+              enabled: customersDone && !isAnyDayEndCompleted,
+              onTap:
+                  () => _showPickerSheet<Store>(
+                    title: 'Select Store',
+                    items: masterDataState.stores,
+                    selected: selectedStore,
+                    labelBuilder: (s) => s.description,
+                    subtitleBuilder: (s) => 'Code: ${s.code}',
+                    onSelected:
+                        (s) => ref
+                            .read(downloadsProvider.notifier)
+                            .selectCollectionStore(s),
+                  ),
+            ),
+            const SizedBox(height: 12),
+            if (roots.isEmpty && !masterDataState.isLoading)
+              OutlinedButton.icon(
+                onPressed:
+                    () => ref.read(masterDataProvider.notifier).fetchAndSaveRoots(),
+                icon: const Icon(Icons.refresh),
+                label: const Text('Retry Fetching Routes'),
+              )
+            else
+              _buildPickerTile(
+                label: 'Route',
+                valueText:
+                    selectedRoot != null
+                        ? '${selectedRoot.code} - ${selectedRoot.description}'
+                        : null,
+                placeholder: 'Tap to select route',
+                icon: Icons.route_outlined,
+                enabled: customersDone && !isAnyDayEndCompleted,
+                onTap:
+                    () => _showPickerSheet<Root>(
+                      title: 'Select Route',
+                      items: roots,
+                      selected: selectedRoot,
+                      labelBuilder: (r) => r.description,
+                      subtitleBuilder: (r) => 'Route: ${r.code}',
+                      onSelected:
+                          (r) => ref
+                              .read(downloadsProvider.notifier)
+                              .selectRoot(r),
+                    ),
+              ),
+          ],
+          buttonLabel:
+              collectionsDone
+                  ? 'Collections Downloaded'
+                  : isAnyDayEndCompleted
+                  ? 'Downloads Disabled'
+                  : !customersDone
+                  ? 'Download Customers First'
+                  : selectedStore == null
+                  ? 'Select Store First'
+                  : selectedRoot == null
+                  ? 'Select Route First'
+                  : 'Download Collections',
+          onPressed:
+              (customersDone &&
+                      !isAnyDayEndCompleted &&
+                      !collectionsDone &&
+                      selectedStore != null &&
+                      selectedRoot != null)
+                  ? _downloadCollectionData
+                  : null,
+        );
+    }
+  }
+
+  Widget _buildStepCard({
+    required IconData icon,
+    required Color accentColor,
+    required String title,
+    required String subtitle,
+    required bool isCompleted,
+    List<Widget> body = const [],
+    required String buttonLabel,
+    required VoidCallback? onPressed,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppTheme.getCardColor(context),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color:
+              isCompleted
+                  ? AppTheme.successGreen.withValues(alpha: 0.4)
+                  : AppTheme.getBorderColor(context),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color:
+                      (isCompleted ? AppTheme.successGreen : accentColor)
+                          .withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(
+                  isCompleted ? Icons.check_circle : icon,
+                  color: isCompleted ? AppTheme.successGreen : accentColor,
+                  size: 26,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.getPrimaryTextColor(context),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: AppTheme.getSecondaryTextColor(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (body.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            ...body,
+          ],
+          const SizedBox(height: 22),
+          ElevatedButton.icon(
+            onPressed: onPressed,
+            icon: Icon(isCompleted ? Icons.check : Icons.download),
+            label: Text(buttonLabel),
+            style: ElevatedButton.styleFrom(
+              backgroundColor:
+                  isCompleted ? AppTheme.successGreen : AppTheme.primaryBlue,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 15),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPickerTile({
+    required String label,
+    required String? valueText,
+    required String placeholder,
+    required IconData icon,
+    required bool enabled,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: enabled ? onTap : null,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        decoration: BoxDecoration(
+          color:
+              enabled
+                  ? AppTheme.getSurfaceColor(context)
+                  : Colors.grey.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color:
+                valueText != null
+                    ? AppTheme.primaryBlue.withValues(alpha: 0.5)
+                    : AppTheme.getBorderColor(context),
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              size: 20,
+              color:
+                  enabled
+                      ? AppTheme.primaryBlue
+                      : AppTheme.getSecondaryTextColor(context),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: AppTheme.getSecondaryTextColor(context),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    valueText ?? placeholder,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight:
+                          valueText != null ? FontWeight.w600 : FontWeight.normal,
+                      color:
+                          valueText != null
+                              ? AppTheme.getPrimaryTextColor(context)
+                              : AppTheme.getSecondaryTextColor(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.keyboard_arrow_down,
+              color: AppTheme.getSecondaryTextColor(context),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TapPickerSheet<T> extends StatefulWidget {
+  final String title;
+  final List<T> items;
+  final T? selected;
+  final String Function(T) labelBuilder;
+  final String Function(T)? subtitleBuilder;
+  final ValueChanged<T> onSelected;
+
+  const _TapPickerSheet({
+    required this.title,
+    required this.items,
+    required this.selected,
+    required this.labelBuilder,
+    this.subtitleBuilder,
+    required this.onSelected,
+  });
+
+  @override
+  State<_TapPickerSheet<T>> createState() => _TapPickerSheetState<T>();
+}
+
+class _TapPickerSheetState<T> extends State<_TapPickerSheet<T>> {
+  final TextEditingController _searchController = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered =
+        _query.isEmpty
+            ? widget.items
+            : widget.items.where((item) {
+              final text =
+                  '${widget.labelBuilder(item)} ${widget.subtitleBuilder?.call(item) ?? ''}'
+                      .toLowerCase();
+              return text.contains(_query.toLowerCase());
+            }).toList();
+
+    return Container(
+      margin: EdgeInsets.only(
+        top: 64,
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      decoration: BoxDecoration(
+        color: AppTheme.getCardColor(context),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 12, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.title,
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.getPrimaryTextColor(context),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+            ),
+            if (widget.items.length > 8)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                child: TextField(
+                  controller: _searchController,
+                  autofocus: false,
+                  onChanged: (v) => setState(() => _query = v.trim()),
+                  decoration: InputDecoration(
+                    hintText: 'Filter ${widget.title.toLowerCase()}...',
+                    prefixIcon: const Icon(Icons.search, size: 20),
+                    isDense: true,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+              ),
+            const Divider(height: 1),
+            Flexible(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 360),
+                child:
+                    filtered.isEmpty
+                        ? const Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Text('No matching items'),
+                        )
+                        : Material(
+                          type: MaterialType.transparency,
+                          child: ListView.separated(
+                            shrinkWrap: true,
+                            itemCount: filtered.length,
+                            separatorBuilder: (_, _) => const Divider(height: 1),
+                            itemBuilder: (context, index) {
+                              final item = filtered[index];
+                              final isSelected = item == widget.selected;
+                              return ListTile(
+                                title: Text(widget.labelBuilder(item)),
+                                subtitle:
+                                    widget.subtitleBuilder != null
+                                        ? Text(widget.subtitleBuilder!(item))
+                                        : null,
+                                trailing:
+                                    isSelected
+                                        ? const Icon(
+                                          Icons.check_circle,
+                                          color: AppTheme.primaryBlue,
+                                        )
+                                        : null,
+                                onTap: () {
+                                  widget.onSelected(item);
+                                  Navigator.of(context).pop();
+                                },
+                              );
+                            },
+                          ),
+                        ),
+              ),
+            ),
+          ],
         ),
       ),
     );

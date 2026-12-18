@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 // import 'package:mobile_sales_app/business_logic/models/cheque_details.dart';
 import 'package:mobile_sales_app/business_logic/providers/day_end_provider.dart';
 import 'package:mobile_sales_app/business_logic/providers/payment_provider.dart';
+import 'package:mobile_sales_app/business_logic/providers/printer_provider.dart';
 import 'package:mobile_sales_app/business_logic/providers/receipt_provider.dart';
 import 'package:mobile_sales_app/business_logic/providers/receipt_template_provider.dart';
 import 'package:mobile_sales_app/business_logic/providers/reports_provider.dart';
@@ -14,6 +15,7 @@ import 'package:mobile_sales_app/core/services/location_service.dart';
 import 'package:mobile_sales_app/core/services/receipt_debud_service.dart';
 import 'package:mobile_sales_app/theme/apptheme.dart';
 import 'package:mobile_sales_app/ui/widgets/app_dialogs.dart';
+import 'package:mobile_sales_app/ui/widgets/receipt_preview_print_dialog.dart';
 
 class PaymentService {
   final WidgetRef ref;
@@ -356,81 +358,64 @@ class PaymentService {
 
     if (!context.mounted) return;
 
-    await showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Receipt Preview'),
-        content: SingleChildScrollView(
-          child: Text(receiptTemplate, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Close'),
-          ),
-          Consumer(
-            builder: (context, ref, child) {
-              final templateState = ref.watch(receiptTemplateProvider);
-              final isLoading = templateState.isLoading;
+    final printerState = ref.read(printerProvider);
+    if (printerState.config.immediatePrint && printerState.hasSavedPrinter) {
+      final success =
+          await ref.read(receiptTemplateProvider.notifier).printCurrentReceipt();
+      if (!context.mounted) return;
 
-              return ElevatedButton(
-                onPressed: isLoading ? null : () async {
-                  final success = await ref.read(receiptTemplateProvider.notifier).simulatePrintReceipt();
-                  if (success && context.mounted) {
-                    Navigator.of(context).pop();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Row(
-                          children: [
-                            const Icon(Icons.check_circle, color: Colors.white),
-                            const SizedBox(width: 8),
-                            const Text('Receipt sent to Bluetooth printer successfully!'),
-                          ],
-                        ),
-                        backgroundColor: AppTheme.successGreen,
-                        duration: const Duration(seconds: 3),
-                        behavior: SnackBarBehavior.floating,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                    );
-                  } else if (context.mounted) {
-                    final error = templateState.error ?? 'Print failed';
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Row(
-                          children: [
-                            const Icon(Icons.error, color: Colors.white),
-                            const SizedBox(width: 8),
-                            Expanded(child: Text(error)),
-                          ],
-                        ),
-                        backgroundColor: AppTheme.errorRed,
-                        duration: const Duration(seconds: 4),
-                        behavior: SnackBarBehavior.floating,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                    );
-                  }
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.primaryBlue,
-                  foregroundColor: Colors.white,
+      if (success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Row(
+              children: [
+                Icon(Icons.check_circle, color: Colors.white),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text('Receipt sent to Bluetooth printer!'),
                 ),
-                child: isLoading
-                    ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(Colors.white)))
-                    : const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.print, size: 18),
-                          SizedBox(width: 4),
-                          Text('Print'),
-                        ],
-                      ),
-              );
-            },
+              ],
+            ),
+            backgroundColor: AppTheme.successGreen,
+            duration: const Duration(seconds: 3),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
           ),
-        ],
-      ),
+        );
+      } else {
+        final error =
+            ref.read(receiptTemplateProvider).error ??
+            ref.read(printerProvider).error ??
+            'Failed to print receipt.';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(Icons.error_outline, color: Colors.white),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text('$error (You can reprint from Print History)'),
+                ),
+              ],
+            ),
+            backgroundColor: AppTheme.errorRed,
+            duration: const Duration(seconds: 4),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
+    await ReceiptPreviewPrintDialog.show(
+      context,
+      receiptPreview: receiptTemplate,
+      defaultDuplicate: false,
     );
   }
 }

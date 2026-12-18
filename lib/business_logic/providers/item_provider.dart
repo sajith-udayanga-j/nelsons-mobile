@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logger/logger.dart';
 import 'package:mobile_sales_app/business_logic/models/item.dart' as model;
 import 'package:mobile_sales_app/business_logic/models/item_free.dart';
+import 'package:mobile_sales_app/business_logic/models/main_category.dart';
 import 'package:mobile_sales_app/business_logic/providers/app_database_provider.dart';
 import 'package:mobile_sales_app/core/database/app_database.dart';
 import 'package:mobile_sales_app/repository/item_repository.dart';
@@ -30,6 +31,8 @@ class ItemState {
   final String? lastDownloadedStoreCode;
   final bool itemsDownloaded; // <-- Add this
   final DateTime? itemsDownloadedAt; // <-- Add this
+  final List<MainCategory> categories;
+  final int? selectedCategoryId;
 
   ItemState({
     this.items = const [],
@@ -43,6 +46,8 @@ class ItemState {
     this.lastDownloadedStoreCode,
     this.itemsDownloaded = false, // <-- Add this
     this.itemsDownloadedAt, // <-- Add this
+    this.categories = const [],
+    this.selectedCategoryId,
   });
 
   ItemState copyWith({
@@ -57,6 +62,9 @@ class ItemState {
     String? lastDownloadedStoreCode,
     bool? itemsDownloaded, // <-- Add this
     DateTime? itemsDownloadedAt, // <-- Add this
+    List<MainCategory>? categories,
+    int? selectedCategoryId,
+    bool clearSelectedCategory = false,
   }) {
     return ItemState(
       items: items ?? this.items,
@@ -72,6 +80,10 @@ class ItemState {
       itemsDownloaded: itemsDownloaded ?? this.itemsDownloaded, // <-- Add this
       itemsDownloadedAt:
           itemsDownloadedAt ?? this.itemsDownloadedAt, // <-- Add this
+      categories: categories ?? this.categories,
+      selectedCategoryId: clearSelectedCategory
+          ? null
+          : (selectedCategoryId ?? this.selectedCategoryId),
     );
   }
 }
@@ -207,6 +219,13 @@ class ItemNotifier extends StateNotifier<ItemState> {
         );
       }
 
+      // Fetch main categories first so items can be filtered by category
+      final categories = await _repository.fetchMainCategories(
+        cluster: cluster,
+        branch: branch,
+      );
+      await database.replaceMainCategories(categories);
+
       // Fetch items and free items from repository (API)
       final result = await _repository.fetchItemsAndFree(
         cluster: cluster,
@@ -292,26 +311,37 @@ class ItemNotifier extends StateNotifier<ItemState> {
   // }
 
   /// Load local items with pagination and calculated available quantities
-  Future<void> loadLocalItems({String? searchQuery}) async {
+  Future<void> loadLocalItems({
+    String? searchQuery,
+    int? mainCategoryId,
+    bool clearCategory = false,
+  }) async {
+    final effectiveCategoryId =
+        clearCategory ? null : (mainCategoryId ?? state.selectedCategoryId);
     state = state.copyWith(
       isLoading: true,
       error: null,
       currentPage: 0,
       localItems: [],
       hasMoreItems: true,
+      selectedCategoryId: effectiveCategoryId,
+      clearSelectedCategory: clearCategory,
     );
 
     try {
       final database = ref.read(appDatabaseProvider);
+      final categories = await database.getMainCategories();
       final items = await _repository.getLocalItemsWithAvailableQty(
         database: database,
         limit: _pageSize,
         offset: 0,
         searchQuery: searchQuery,
+        mainCategoryId: effectiveCategoryId,
       );
 
       state = state.copyWith(
         localItems: items,
+        categories: categories,
         isLoading: false,
         hasMoreItems: items.length == _pageSize,
         currentPage: 1,
@@ -352,7 +382,10 @@ class ItemNotifier extends StateNotifier<ItemState> {
   // }
 
   /// Load more items with calculated available quantities
-  Future<void> loadMoreItems({String? searchQuery}) async {
+  Future<void> loadMoreItems({
+    String? searchQuery,
+    int? mainCategoryId,
+  }) async {
     if (state.isLoadingMore || !state.hasMoreItems) return;
 
     state = state.copyWith(isLoadingMore: true);
@@ -364,6 +397,7 @@ class ItemNotifier extends StateNotifier<ItemState> {
         limit: _pageSize,
         offset: state.currentPage * _pageSize,
         searchQuery: searchQuery,
+        mainCategoryId: mainCategoryId ?? state.selectedCategoryId,
       );
 
       final updatedItems = [...state.localItems, ...newItems];

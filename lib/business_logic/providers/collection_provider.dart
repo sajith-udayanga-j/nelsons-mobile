@@ -4,7 +4,7 @@ import 'package:logger/logger.dart';
 import 'package:mobile_sales_app/business_logic/providers/app_database_provider.dart';
 import 'package:mobile_sales_app/core/constants/app_constants.dart';
 import 'package:mobile_sales_app/core/database/app_database.dart';
-import 'package:mobile_sales_app/core/services/auto_location_tracking_service.dart';
+// import 'package:mobile_sales_app/core/services/auto_location_tracking_service.dart';
 import 'package:mobile_sales_app/repository/collection_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -32,7 +32,7 @@ class CollectionState {
     this.lastDownloadedStore,
     this.searchQuery = '',
     this.hasMoreData = true,
-    this.paymentFilter = PaymentFilter.all, // Add this
+    this.paymentFilter = PaymentFilter.pending, // Hide fully paid by default
   });
 
   CollectionState copyWith({
@@ -297,10 +297,10 @@ class CollectionNotifier extends StateNotifier<CollectionState> {
 
       await _saveCollectionDownloadStatus(true, storeDescription, rootCode);
 
-      // --- Restart tracking service here ---
-      final trackingService = ref.read(autoLocationTrackingProvider);
-      trackingService.stop();
-      await trackingService.start();
+      // --- Restart tracking service here (disabled) ---
+      // final trackingService = ref.read(autoLocationTrackingProvider);
+      // trackingService.stop();
+      // await trackingService.start();
 
       // Reload the data after download
       await loadArrearsData(refresh: true);
@@ -398,6 +398,15 @@ class CollectionNotifier extends StateNotifier<CollectionState> {
 
     state = state.copyWith(paymentFilter: filter);
     loadArrearsData(refresh: true);
+  }
+
+  /// Switches the receipt list directly to a customer's pending receipts.
+  Future<void> focusCustomerPendingReceipts(String customerCode) async {
+    state = state.copyWith(
+      searchQuery: customerCode,
+      paymentFilter: PaymentFilter.pending,
+    );
+    await loadArrearsData(refresh: true);
   }
 }
 

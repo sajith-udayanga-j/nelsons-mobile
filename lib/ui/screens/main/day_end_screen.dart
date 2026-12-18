@@ -1,11 +1,11 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logger/logger.dart';
 import 'package:mobile_sales_app/business_logic/providers/day_end_provider.dart';
 import 'package:mobile_sales_app/theme/apptheme.dart';
-import 'package:mobile_sales_app/ui/widgets/custom_button.dart';
 import 'package:mobile_sales_app/ui/widgets/app_dialogs.dart';
+import 'package:mobile_sales_app/ui/widgets/custom_button.dart';
+import 'package:mobile_sales_app/ui/widgets/custom_textfield.dart';
 
 class DayEndScreen extends ConsumerStatefulWidget {
   const DayEndScreen({super.key});
@@ -15,87 +15,139 @@ class DayEndScreen extends ConsumerStatefulWidget {
 }
 
 class _DayEndScreenState extends ConsumerState<DayEndScreen> {
+  final _cashInHandController = TextEditingController();
+  final _cashInHandFocus = FocusNode();
+
   @override
   void initState() {
     super.initState();
+    _cashInHandController.addListener(_onCashInHandChanged);
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(dayEndProvider.notifier).initialize();
     });
   }
 
-  Future<void> _handleDayEnd() async {
-    final state = ref.read(dayEndProvider);
+  @override
+  void dispose() {
+    _cashInHandController.dispose();
+    _cashInHandFocus.dispose();
+    super.dispose();
+  }
 
-    final String typeTitle;
-    if (state.selectedType == DayEndType.all) {
-      typeTitle = 'Day End (Sales & Receipts)';
-    } else if (state.selectedType == DayEndType.sales) {
-      typeTitle = 'Sales Day End';
-    } else {
-      typeTitle = 'Collections Day End';
+  void _onCashInHandChanged() {
+    ref
+        .read(dayEndProvider.notifier)
+        .updateCashInHand(_cashInHandController.text);
+  }
+
+  Future<void> _handleUnifiedDayEnd() async {
+    final notifier = ref.read(dayEndProvider.notifier);
+    final state = ref.read(dayEndProvider);
+    final salesCompleted = state.todayStatus?.salesCompleted ?? false;
+    final collectionsCompleted =
+        state.todayStatus?.collectionsCompleted ?? false;
+
+    if (salesCompleted && collectionsCompleted) return;
+
+    // 1. Validate POS Blind Close cash count BEFORE uploading anything
+    if (!collectionsCompleted) {
+      if (_cashInHandController.text.trim().isEmpty) {
+        await AppDialogs.showError(
+          context: context,
+          title: 'Cash Count Required',
+          message: 'Please count your physical cash and enter the Cash in Hand amount.',
+        );
+        return;
+      }
+
+      notifier.selectDayEndType(DayEndType.collections);
+      final blindOk = await notifier.validateBlindClose();
+      if (!mounted) return;
+      if (!blindOk) {
+        await AppDialogs.showError(
+          context: context,
+          title: 'Cash Count Mismatch',
+          message: ref.read(dayEndProvider).error ?? 'Entered cash in hand is less than recorded collections. Please recount and try again.',
+        );
+        return;
+      }
     }
 
+    // 2. Single confirmation for the entire Day End flow
     final confirm = await AppDialogs.showConfirm(
       context: context,
-      title: 'Confirm $typeTitle',
-      message:
-          'This will upload all pending records using save-sale-orders and save-sale-receipts, and complete the day end process. Are you sure you want to proceed?',
-      confirmText: 'Proceed',
+      title: 'Confirm Day End',
+      message: 'This will upload all pending sale orders and collection receipts to the server and clear local data for today. Are you sure you want to proceed?',
+      confirmText: 'Complete Day End',
       cancelText: 'Cancel',
     );
 
     if (confirm != true) return;
+    if (!mounted) return;
 
-    bool success;
-    if (state.selectedType == DayEndType.all) {
-      success = await ref.read(dayEndProvider.notifier).completeAllDayEnd();
-    } else if (state.selectedType == DayEndType.sales) {
-      success = await ref.read(dayEndProvider.notifier).completeSalesDayEnd();
-    } else {
-      success =
-          await ref.read(dayEndProvider.notifier).completeCollectionsDayEnd();
-    }
+    // 3. Upload Sale Orders first (if not already completed)
+    if (!salesCompleted && ref.read(dayEndProvider).canCompleteSales) {
+      notifier.selectDayEndType(DayEndType.sales);
+      final salesOk = await notifier.completeSalesDayEnd();
+      if (!mounted) return;
 
-    if (success) {
-      try {
-        await ref.read(dayEndProvider.notifier).resetAllProviderStates();
-      } catch (e) {
-        Logger().e('Error resetting provider states: $e');
+      if (!salesOk) {
+        final error = ref.read(dayEndProvider).error;
+        await AppDialogs.showError(
+          context: context,
+          title: 'Sale Orders Upload Failed',
+          message: error ?? 'Failed to upload pending sale orders. Please check your connection and try again.',
+        );
+        return;
       }
-
-      if (!mounted) return;
-
-      await AppDialogs.showSuccess(
-        context: context,
-        title: '$typeTitle Completed',
-        message:
-            'Pending data has been successfully uploaded to the server and local data has been cleared.',
-        onPressed: () {
-          Navigator.of(context).pop(); // Close dialog
-          if (state.hasCompletedToday) {
-            Navigator.of(context).pop(); // Close screen
-          }
-        },
-      );
-    } else {
-      final error = ref.read(dayEndProvider).error;
-      if (!mounted) return;
-
-      await AppDialogs.showError(
-        context: context,
-        title: '$typeTitle Failed',
-        message: error ??
-            'Failed to complete $typeTitle process. Please try again.',
-      );
     }
+
+    // 4. Upload Collections next (if not already completed)
+    final latestCollectionsDone =
+        ref.read(dayEndProvider).todayStatus?.collectionsCompleted ?? false;
+    if (!latestCollectionsDone) {
+      notifier.selectDayEndType(DayEndType.collections);
+      final collectionsOk = await notifier.completeCollectionsDayEnd();
+      if (!mounted) return;
+
+      if (!collectionsOk) {
+        final error = ref.read(dayEndProvider).error;
+        await AppDialogs.showError(
+          context: context,
+          title: 'Collections Upload Failed',
+          message: error ?? 'Sale orders uploaded, but collections upload failed. Please tap Complete Day End again to finish.',
+        );
+        return;
+      }
+    }
+
+    // 5. Reset provider states cleanly
+    try {
+      await notifier.resetAllProviderStates();
+    } catch (e) {
+      Logger().e('Error resetting provider states: $e');
+    }
+
+    if (!mounted) return;
+    await AppDialogs.showSuccess(
+      context: context,
+      title: 'Day End Completed',
+      message: 'All pending sale orders and collection receipts have been uploaded to the server and local data has been cleared.',
+      onPressed: () {
+        Navigator.of(context).pop();
+        if (ref.read(dayEndProvider).isFullyCompleted) {
+          Navigator.of(context).pop();
+        }
+      },
+    );
   }
 
   Future<void> _startNewBusinessDay() async {
     final confirm = await AppDialogs.showConfirm(
       context: context,
       title: 'Start New Business Day?',
-      message:
-          'This will clear today\'s day-end completion status and reset all download statuses. You will be able to download fresh data and perform new day-end processes.\n\nAre you sure you want to start a new business day?',
+      message: 'This will clear today\'s day-end completion status and reset all download statuses. You will be able to download fresh data and perform new day-end processes.\n\nAre you sure you want to start a new business day?',
       confirmText: 'Start New Day',
       cancelText: 'Cancel',
     );
@@ -109,18 +161,19 @@ class _DayEndScreenState extends ConsumerState<DayEndScreen> {
     );
 
     try {
-      final success =
-          await ref.read(dayEndProvider.notifier).startNewBusinessDay();
+      final success = await ref
+          .read(dayEndProvider.notifier)
+          .startNewBusinessDay();
 
       if (mounted) {
         AppDialogs.hideLoading(context);
 
         if (success) {
+          _cashInHandController.clear();
           AppDialogs.showSuccess(
             context: context,
             title: 'New Business Day Started',
-            message:
-                'Day-end completion status has been cleared successfully. You can now download fresh data and perform new transactions.',
+            message: 'Day-end completion status has been cleared successfully. You can now download fresh data and perform new transactions.',
             onPressed: () {
               Navigator.of(context).pop();
             },
@@ -145,216 +198,426 @@ class _DayEndScreenState extends ConsumerState<DayEndScreen> {
               'An error occurred while starting new business day: ${e.toString()}',
         );
       }
+      Logger().e('Error starting new business day: $e');
     }
+  }
+
+  void _showDayEndHelpSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final primary = AppTheme.getPrimaryColor(ctx);
+        final actionPrimary = AppTheme.getPrimaryActionColor(ctx);
+
+        return DefaultTabController(
+          length: 2,
+          child: Container(
+            height: MediaQuery.of(ctx).size.height * 0.72,
+            decoration: BoxDecoration(
+              color: AppTheme.getCardColor(ctx),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(AppTheme.radiusSheet),
+              ),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Column(
+                children: [
+                  const SizedBox(height: 10),
+                  Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppTheme.getBorderColor(ctx),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 12, 12),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: AppTheme.getTonalIconDecoration(
+                            ctx,
+                            primary,
+                            radius: AppTheme.radiusSm,
+                          ),
+                          child: Icon(
+                            Icons.help_outline_rounded,
+                            color: primary,
+                            size: 20,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Day End Guide',
+                                style: TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.getPrimaryTextColor(ctx),
+                                ),
+                              ),
+                              Text(
+                                'දින අවසන් උපදෙස්',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppTheme.getSecondaryTextColor(ctx),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          icon: Icon(
+                            Icons.close_rounded,
+                            color: AppTheme.getSecondaryTextColor(ctx),
+                          ),
+                          onPressed: () => Navigator.of(ctx).pop(),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Container(
+                      height: 42,
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: AppTheme.getSurfaceColor(ctx),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppTheme.getBorderColor(ctx)),
+                      ),
+                      child: TabBar(
+                        indicator: BoxDecoration(
+                          color: actionPrimary,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        indicatorSize: TabBarIndicatorSize.tab,
+                        dividerColor: Colors.transparent,
+                        labelColor: Colors.white,
+                        unselectedLabelColor: AppTheme.getSecondaryTextColor(
+                          ctx,
+                        ),
+                        labelStyle: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        tabs: const [
+                          Tab(text: 'English'),
+                          Tab(text: 'සිංහල'),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: TabBarView(
+                      children: [
+                        _buildHelpList(
+                          ctx,
+                          items: const [
+                            (
+                              'Count Physical Cash (Blind Close)',
+                              'Count your physical cash on hand and enter the total. For security, the system collection total remains hidden until verified.',
+                              Icons.lock_outline_rounded,
+                            ),
+                            (
+                              'One-Tap Complete Day End',
+                              'Tapping "Complete Day End" automatically verifies your cash count, uploads all pending Sale Orders and Collection Receipts, and clears local data in one step.',
+                              Icons.cloud_upload_outlined,
+                            ),
+                            (
+                              'Start New Business Day',
+                              'Once Day End is completed, tap "Start New Business Day" to reset statuses and download fresh data for the next day.',
+                              Icons.play_circle_outline_rounded,
+                            ),
+                          ],
+                        ),
+                        _buildHelpList(
+                          ctx,
+                          items: const [
+                            (
+                              'මුදල් ගණන් කිරීම (Blind Close)',
+                              'ඔබ අතේ ඇති මුදල් නිවැරදිව ගණන් කර Cash in Hand ලෙස ඇතුළත් කරන්න. POS Blind Close ක්‍රමය යටතේ system මුදල screen එකේ නොපෙන්වයි.',
+                              Icons.lock_outline_rounded,
+                            ),
+                            (
+                              'එකම පියවරකින් Day End සම්පූර්ණ කරන්න',
+                              '"Complete Day End" button එක click කළ විට මුදල් ප්‍රමාණය පරීක්ෂා කර, Sale Orders සහ Collections සියල්ලම එකවර upload කර local data clear කරයි.',
+                              Icons.cloud_upload_outlined,
+                            ),
+                            (
+                              'Start New Business Day',
+                              'Day End සම්පූර්ණ වූ පසු, ඊළඟ දවසේ අලුත් data download කිරීමට "Start New Business Day" button එක භාවිතා කරන්න.',
+                              Icons.play_circle_outline_rounded,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildHelpList(
+    BuildContext context, {
+    required List<(String, String, IconData)> items,
+  }) {
+    final primary = AppTheme.getPrimaryColor(context);
+
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      itemCount: items.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (context, index) {
+        final item = items[index];
+        return Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppTheme.getSurfaceColor(context),
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+            border: Border.all(color: AppTheme.getBorderColor(context)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: AppTheme.getTonalIconDecoration(
+                  context,
+                  primary,
+                  radius: AppTheme.radiusSm,
+                ),
+                child: Icon(item.$3, color: primary, size: 18),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.$1,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.getPrimaryTextColor(context),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      item.$2,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.45,
+                        color: AppTheme.getSecondaryTextColor(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(dayEndProvider);
+    final primary = AppTheme.getPrimaryColor(context);
 
     if (!state.isInitialized) {
       return Scaffold(
         backgroundColor: AppTheme.getBackgroundColor(context),
         appBar: AppBar(
-          title: const Text('Day End'),
-          elevation: 0,
-          backgroundColor: AppTheme.primaryBlue,
-          foregroundColor: AppTheme.cardWhite,
-          systemOverlayStyle: SystemUiOverlayStyle.light,
+          title: Text(
+            'Day End',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.getPrimaryTextColor(context),
+            ),
+          ),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(1),
+            child: Divider(
+              height: 1,
+              thickness: 1,
+              color: AppTheme.getBorderColor(context),
+            ),
+          ),
         ),
-        body: const Center(
-          child: CircularProgressIndicator(),
+        body: Center(
+          child: CircularProgressIndicator(color: primary, strokeWidth: 2.5),
         ),
       );
     }
 
+    final todayStatus = state.todayStatus;
+    final salesCompleted = todayStatus?.salesCompleted ?? false;
+    final collectionsCompleted = todayStatus?.collectionsCompleted ?? false;
+    final isFullyCompleted = salesCompleted && collectionsCompleted;
+    final totalPending = state.pendingSalesCount + state.pendingReceiptsCount;
+
     return Scaffold(
       backgroundColor: AppTheme.getBackgroundColor(context),
       appBar: AppBar(
-        title: const Text('Day End'),
-        elevation: 0,
-        backgroundColor: AppTheme.primaryBlue,
-        foregroundColor: AppTheme.cardWhite,
-        systemOverlayStyle: SystemUiOverlayStyle.light,
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
+        title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header Card
-            Card(
-              elevation: 4,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  gradient: AppTheme.primaryGradient,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  children: [
-                    const Icon(
-                      Icons.cloud_upload_outlined,
-                      size: 48,
-                      color: Colors.white,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Day End Summary',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Upload pending sales orders and receipts to conclude your day',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Colors.white.withValues(alpha: 0.9),
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
+            Text(
+              'Day End',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.2,
+                color: AppTheme.getPrimaryTextColor(context),
               ),
             ),
-            const SizedBox(height: 24),
-
-            // Completion status card (if any completed today)
-            if (state.hasCompletedToday) ...[
-              _buildCompletionStatusCard(),
-              const SizedBox(height: 24),
-            ],
-
-            // Pending records status card
-            _buildPendingRecordsCard(state),
-            const SizedBox(height: 24),
-
-            // Day End Type Selector
-            _buildDayEndTypeSelector(),
-            const SizedBox(height: 24),
-
-            // Upload Progress (shown only when uploading)
-            if (state.isUploading) ...[
-              _buildUploadProgressCard(state),
-              const SizedBox(height: 24),
-            ],
-
-            // Action Buttons
-            _buildActionButtons(),
-            const SizedBox(height: 16),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPendingRecordsCard(DayEndState state) {
-    final pendingSales = state.pendingSalesCount;
-    final pendingReceipts = state.pendingReceiptsCount;
-
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.inventory_2_outlined, color: AppTheme.primaryBlue),
-                const SizedBox(width: 10),
-                Text(
-                  'Pending Uploads',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.getPrimaryTextColor(context),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: _buildPendingCounterItem(
-                    title: 'Sale Orders',
-                    count: pendingSales,
-                    icon: Icons.shopping_bag_outlined,
-                    context: context,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildPendingCounterItem(
-                    title: 'Sale Receipts',
-                    count: pendingReceipts,
-                    icon: Icons.receipt_long_outlined,
-                    context: context,
-                  ),
-                ),
-              ],
+            Text(
+              isFullyCompleted
+                  ? 'Completed for today'
+                  : totalPending > 0
+                  ? '$totalPending pending record${totalPending == 1 ? '' : 's'} to sync'
+                  : 'Ready to close day',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+                color: isFullyCompleted
+                    ? AppTheme.getSuccessColor(context)
+                    : AppTheme.getSecondaryTextColor(context),
+              ),
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildPendingCounterItem({
-    required String title,
-    required int count,
-    required IconData icon,
-    required BuildContext context,
-  }) {
-    final bool hasPending = count > 0;
-    final Color badgeColor =
-        hasPending ? AppTheme.warningAmber : AppTheme.successGreen;
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: badgeColor.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: badgeColor.withValues(alpha: 0.3),
-        ),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, color: badgeColor, size: 28),
-          const SizedBox(height: 8),
-          Text(
-            count.toString(),
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: badgeColor,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
+        actions: [
+          IconButton(
+            tooltip: 'Help / උපදෙස්',
+            icon: Icon(
+              Icons.help_outline_rounded,
               color: AppTheme.getPrimaryTextColor(context),
             ),
+            onPressed: _showDayEndHelpSheet,
           ),
-          const SizedBox(height: 2),
-          Text(
-            hasPending ? 'Pending' : 'All Uploaded',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              color: badgeColor,
+          const SizedBox(width: 4),
+        ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(
+            height: 1,
+            thickness: 1,
+            color: AppTheme.getBorderColor(context),
+          ),
+        ),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // 1. Unified Pending Sync Overview (Orders + Collections)
+            _buildSyncSummaryCard(
+              state: state,
+              salesCompleted: salesCompleted,
+              collectionsCompleted: collectionsCompleted,
+            ),
+            const SizedBox(height: 14),
+
+            // 2. Completed State OR Single-Step Close Card
+            if (isFullyCompleted && todayStatus != null)
+              _buildCompletedDayCard(todayStatus)
+            else
+              _buildUnifiedCloseCard(
+                state: state,
+                salesCompleted: salesCompleted,
+                collectionsCompleted: collectionsCompleted,
+              ),
+
+            // 3. Live Upload Progress
+            if (state.isUploading) ...[
+              const SizedBox(height: 14),
+              _buildUploadProgressCard(state),
+            ],
+
+            // 4. Inline Error Banner
+            if (state.error != null) ...[
+              const SizedBox(height: 14),
+              _buildErrorBanner(state.error!),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSyncSummaryCard({
+    required DayEndState state,
+    required bool salesCompleted,
+    required bool collectionsCompleted,
+  }) {
+    final primary = AppTheme.getPrimaryColor(context);
+    final successColor = AppTheme.getSuccessColor(context);
+    final warningColor = AppTheme.getWarningColor(context);
+
+    return Container(
+      decoration: AppTheme.getCardDecoration(context),
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          Expanded(
+            child: _buildSummaryTile(
+              icon: salesCompleted
+                  ? Icons.check_circle_rounded
+                  : Icons.shopping_bag_outlined,
+              iconColor: salesCompleted ? successColor : primary,
+              label: 'Sale Orders',
+              value: salesCompleted
+                  ? 'Synced'
+                  : '${state.pendingSalesCount} pending',
+              valueColor: salesCompleted
+                  ? successColor
+                  : state.pendingSalesCount > 0
+                  ? warningColor
+                  : AppTheme.getSecondaryTextColor(context),
+            ),
+          ),
+          Container(
+            width: 1,
+            height: 40,
+            margin: const EdgeInsets.symmetric(horizontal: 12),
+            color: AppTheme.getBorderColor(context),
+          ),
+          Expanded(
+            child: _buildSummaryTile(
+              icon: collectionsCompleted
+                  ? Icons.check_circle_rounded
+                  : Icons.account_balance_wallet_outlined,
+              iconColor: collectionsCompleted ? successColor : warningColor,
+              label: 'Collections',
+              value: collectionsCompleted
+                  ? 'Synced'
+                  : '${state.pendingReceiptsCount} pending',
+              valueColor: collectionsCompleted
+                  ? successColor
+                  : state.pendingReceiptsCount > 0
+                  ? warningColor
+                  : AppTheme.getSecondaryTextColor(context),
             ),
           ),
         ],
@@ -362,401 +625,331 @@ class _DayEndScreenState extends ConsumerState<DayEndScreen> {
     );
   }
 
-  Widget _buildCompletionStatusCard() {
-    final state = ref.watch(dayEndProvider);
-    final todayStatus = state.todayStatus;
-
-    if (todayStatus == null) return const SizedBox.shrink();
-
-    return Card(
-      elevation: 4,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: AppTheme.successGreen.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppTheme.successGreen.withValues(alpha: 0.3)),
+  Widget _buildSummaryTile({
+    required IconData icon,
+    required Color iconColor,
+    required String label,
+    required String value,
+    required Color valueColor,
+  }) {
+    return Row(
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: AppTheme.getTonalIconDecoration(
+            context,
+            iconColor,
+            radius: AppTheme.radiusSm,
+          ),
+          child: Icon(icon, size: 18, color: iconColor),
         ),
-        child: Column(
-          children: [
-            Icon(
-              Icons.check_circle,
-              size: 48,
-              color: AppTheme.successGreen,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Day End Status for ${todayStatus.date}',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: AppTheme.successGreen,
-                fontWeight: FontWeight.bold,
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w500,
+                  color: AppTheme.getSecondaryTextColor(context),
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: _buildStatusItem(
-                    'Sales',
-                    todayStatus.salesCompleted,
-                    todayStatus.salesCompletionTime,
-                  ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: valueColor,
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: _buildStatusItem(
-                    'Collections',
-                    todayStatus.collectionsCompleted,
-                    todayStatus.collectionsCompletionTime,
-                  ),
-                ),
-              ],
-            ),
-            if (todayStatus.isFullyCompleted) ...[
-              const SizedBox(height: 16),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildUnifiedCloseCard({
+    required DayEndState state,
+    required bool salesCompleted,
+    required bool collectionsCompleted,
+  }) {
+    final primary = AppTheme.getPrimaryColor(context);
+    final actionPrimary = AppTheme.getPrimaryActionColor(context);
+    final warningColor = AppTheme.getWarningColor(context);
+
+    return Container(
+      decoration: AppTheme.getCardDecoration(context),
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
               Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppTheme.successGreen.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(8),
+                width: 40,
+                height: 40,
+                decoration: AppTheme.getTonalIconDecoration(
+                  context,
+                  collectionsCompleted ? primary : warningColor,
+                  radius: AppTheme.radiusSm,
                 ),
+                child: Icon(
+                  collectionsCompleted
+                      ? Icons.cloud_upload_outlined
+                      : Icons.lock_outline_rounded,
+                  color: collectionsCompleted ? primary : warningColor,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.celebration, color: AppTheme.successGreen),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Day End Fully Completed!',
-                          style: TextStyle(
-                            color: AppTheme.successGreen,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    ElevatedButton.icon(
-                      onPressed: _startNewBusinessDay,
-                      icon: const Icon(Icons.refresh, color: Colors.white, size: 18),
-                      label: const Text(
-                        'Start New Business Day',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                        ),
+                    Text(
+                      'Close Business Day',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.getPrimaryTextColor(context),
                       ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.primaryBlue,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 12,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        elevation: 2,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      salesCompleted
+                          ? 'Orders synced — finish cash verification & collections'
+                          : 'Uploads Sale Orders & Collections together',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.getSecondaryTextColor(context),
                       ),
                     ),
                   ],
                 ),
               ),
             ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatusItem(
-    String title,
-    bool isCompleted,
-    String? completionTime,
-  ) {
-    return Column(
-      children: [
-        Icon(
-          isCompleted ? Icons.check_circle : Icons.pending,
-          color: isCompleted
-              ? AppTheme.successGreen
-              : AppTheme.getSecondaryTextColor(context),
-          size: 24,
-        ),
-        const SizedBox(height: 8),
-        Text(
-          title,
-          style: TextStyle(
-            fontWeight: FontWeight.w600,
-            color: isCompleted
-                ? AppTheme.successGreen
-                : AppTheme.getSecondaryTextColor(context),
           ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          isCompleted ? completionTime ?? 'Completed' : 'Pending',
-          style: TextStyle(
-            fontSize: 12,
-            color: isCompleted
-                ? AppTheme.successGreen
-                : AppTheme.getSecondaryTextColor(context),
-          ),
-        ),
-      ],
-    );
-  }
 
-  Widget _buildDayEndTypeSelector() {
-    final state = ref.watch(dayEndProvider);
-
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Select Day End Scope',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: AppTheme.getPrimaryTextColor(context),
-                fontWeight: FontWeight.w600,
+          if (!collectionsCompleted) ...[
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: primary.withValues(alpha: 0.07),
+                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                border: Border.all(color: primary.withValues(alpha: 0.2)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.info_outline_rounded, size: 17, color: primary),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'POS Blind Close: Count your physical cash on hand and enter the total below. System totals remain hidden until verified.',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.4,
+                        color: AppTheme.getPrimaryTextColor(context),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 16),
-            // Option 1: Full Day End (Both)
-            _buildDayEndOption(
-              type: DayEndType.all,
-              title: 'Full Day End (Sales & Receipts)',
-              subtitle: 'Upload all pending sale orders and receipts at once',
-              icon: Icons.sync,
-              isCompleted: state.isFullyCompleted,
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: _buildDayEndOption(
-                    type: DayEndType.sales,
-                    title: 'Sales Only',
-                    subtitle: 'Upload pending sales orders',
-                    icon: Icons.shopping_bag_outlined,
-                    isCompleted: state.salesCompleted,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildDayEndOption(
-                    type: DayEndType.collections,
-                    title: 'Collections Only',
-                    subtitle: 'Upload pending sale receipts',
-                    icon: Icons.receipt_long_outlined,
-                    isCompleted: state.collectionsCompleted,
-                  ),
-                ),
-              ],
+            CustomTextfield(
+              labelText: 'Physical Cash in Hand (LKR)',
+              hintText: 'Enter counted cash amount',
+              controller: _cashInHandController,
+              focusNode: _cashInHandFocus,
+              prefixIcon: Icons.payments_outlined,
+              type: const TextInputType.numberWithOptions(decimal: true),
+              isEnable: !state.isUploading,
             ),
           ],
-        ),
+
+          const SizedBox(height: 18),
+          CustomButton(
+            label: state.isUploading
+                ? 'Completing Day End...'
+                : 'Complete Day End',
+            prefixIcon: Icons.cloud_upload_outlined,
+            isLoading: state.isUploading,
+            isDisabled: state.isUploading,
+            backgroundColor: actionPrimary,
+            onPressed: state.isUploading ? null : _handleUnifiedDayEnd,
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildDayEndOption({
-    required DayEndType type,
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    required bool isCompleted,
-  }) {
-    final state = ref.watch(dayEndProvider);
-    final isSelected = state.selectedType == type;
-    final todayStatus = state.todayStatus;
+  Widget _buildCompletedDayCard(dynamic todayStatus) {
+    final successColor = AppTheme.getSuccessColor(context);
+    final actionPrimary = AppTheme.getPrimaryActionColor(context);
 
-    bool completedToday = false;
-    String? completionTime;
-
-    if (todayStatus != null) {
-      if (type == DayEndType.all) {
-        completedToday = todayStatus.isFullyCompleted;
-      } else if (type == DayEndType.sales) {
-        completedToday = todayStatus.salesCompleted;
-        completionTime = todayStatus.salesCompletionTime;
-      } else {
-        completedToday = todayStatus.collectionsCompleted;
-        completionTime = todayStatus.collectionsCompletionTime;
-      }
-    }
-
-    final canSelect = !state.isUploading && !completedToday;
-
-    return GestureDetector(
-      onTap: canSelect
-          ? () => ref.read(dayEndProvider.notifier).selectDayEndType(type)
-          : null,
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: completedToday
-                ? AppTheme.successGreen
-                : isSelected
-                    ? AppTheme.primaryBlue
-                    : AppTheme.getBorderColor(context),
-            width: 2,
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: successColor.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+        border: Border.all(color: successColor.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: AppTheme.getTonalIconDecoration(
+                  context,
+                  successColor,
+                  radius: AppTheme.radiusSm,
+                ),
+                child: Icon(
+                  Icons.verified_rounded,
+                  color: successColor,
+                  size: 21,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Day End Completed',
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.getPrimaryTextColor(context),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'All orders & collections synced • ${todayStatus.date}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: AppTheme.getSecondaryTextColor(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          color: completedToday
-              ? AppTheme.successGreen.withValues(alpha: 0.08)
-              : isSelected
-                  ? AppTheme.primaryBlue.withValues(alpha: 0.08)
-                  : Colors.transparent,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Icon(
-              completedToday ? Icons.check_circle : icon,
-              color: completedToday
-                  ? AppTheme.successGreen
-                  : isSelected
-                      ? AppTheme.primaryBlue
-                      : AppTheme.getSecondaryTextColor(context),
-              size: 28,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              title,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: completedToday
-                    ? AppTheme.successGreen
-                    : isSelected
-                        ? AppTheme.primaryBlue
-                        : AppTheme.getPrimaryTextColor(context),
-                fontWeight: FontWeight.w600,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              completedToday
-                  ? 'Completed ${completionTime ?? ''}'
-                  : subtitle,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: completedToday
-                    ? AppTheme.successGreen
-                    : AppTheme.getSecondaryTextColor(context),
-                fontSize: 11,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
+          const SizedBox(height: 16),
+          CustomButton(
+            label: 'Start New Business Day',
+            prefixIcon: Icons.refresh_rounded,
+            backgroundColor: actionPrimary,
+            onPressed: _startNewBusinessDay,
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildUploadProgressCard(DayEndState state) {
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Icon(Icons.cloud_upload, color: AppTheme.primaryBlue),
-                const SizedBox(width: 12),
-                Text(
-                  'Uploading Data',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+    final primary = AppTheme.getPrimaryColor(context);
+    final pct = ((state.uploadProgress ?? 0) * 100).round().clamp(0, 100);
+
+    return Container(
+      decoration: AppTheme.getCardDecoration(context),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.2,
+                  color: primary,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  state.uploadStatus ?? 'Uploading data...',
+                  style: TextStyle(
+                    fontSize: 13.5,
                     fontWeight: FontWeight.w600,
                     color: AppTheme.getPrimaryTextColor(context),
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            LinearProgressIndicator(
-              value: state.uploadProgress,
-              backgroundColor: AppTheme.getBorderColor(context),
-              valueColor: AlwaysStoppedAnimation<Color>(AppTheme.primaryBlue),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              '${(state.uploadProgress * 100).toInt()}% Complete',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w500,
-                color: AppTheme.primaryBlue,
               ),
-            ),
-            if (state.uploadStatus != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                state.uploadStatus!,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppTheme.getSecondaryTextColor(context),
+              if (state.uploadProgress != null)
+                Text(
+                  '$pct%',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: primary,
+                  ),
                 ),
-                textAlign: TextAlign.center,
-              ),
             ],
-          ],
-        ),
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: state.uploadProgress,
+              minHeight: 6,
+              backgroundColor: AppTheme.getBorderColor(context),
+              valueColor: AlwaysStoppedAnimation<Color>(primary),
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildActionButtons() {
-    final state = ref.watch(dayEndProvider);
-    final bool canComplete;
-    if (state.selectedType == DayEndType.all) {
-      canComplete = state.canCompleteAll;
-    } else if (state.selectedType == DayEndType.sales) {
-      canComplete = state.canCompleteSales;
-    } else {
-      canComplete = state.canCompleteCollections;
-    }
+  Widget _buildErrorBanner(String message) {
+    final errorColor = AppTheme.getErrorColor(context);
 
-    final buttonLabel = state.isUploading ? 'Uploading...' : 'Complete Day End';
-
-    return Row(
-      children: [
-        Expanded(
-          child: OutlinedButton.icon(
-            onPressed:
-                state.isUploading ? null : () => Navigator.of(context).pop(),
-            icon: const Icon(Icons.close),
-            label: const Text('Cancel'),
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              side: BorderSide(color: AppTheme.getBorderColor(context)),
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: errorColor.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        border: Border.all(color: errorColor.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.error_outline_rounded, color: errorColor, size: 19),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                color: errorColor,
+                fontSize: 12.5,
+                height: 1.4,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          flex: 2,
-          child: CustomButton(
-            label: buttonLabel,
-            onPressed: canComplete ? _handleDayEnd : null,
-            isDisabled: !canComplete,
-            prefix: Icon(
-              state.isUploading ? Icons.cloud_upload : Icons.check_circle,
-            ),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

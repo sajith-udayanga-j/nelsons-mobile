@@ -184,20 +184,18 @@ class $CustomerTable extends Customer
   CustomerData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return CustomerData(
-      code:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}code'],
-          )!,
+      code: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}code'],
+      )!,
       nic: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}nic'],
       ),
-      name:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}name'],
-          )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
       address: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}address'],
@@ -206,16 +204,14 @@ class $CustomerTable extends Customer
         DriftSqlType.string,
         data['${effectivePrefix}telephone'],
       ),
-      isMobileCus:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.bool,
-            data['${effectivePrefix}is_mobile_cus'],
-          )!,
-      isTax:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.bool,
-            data['${effectivePrefix}is_tax'],
-          )!,
+      isMobileCus: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_mobile_cus'],
+      )!,
+      isTax: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_tax'],
+      )!,
       taxRegNo: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}tax_reg_no'],
@@ -275,20 +271,17 @@ class CustomerData extends DataClass implements Insertable<CustomerData> {
       code: Value(code),
       nic: nic == null && nullToAbsent ? const Value.absent() : Value(nic),
       name: Value(name),
-      address:
-          address == null && nullToAbsent
-              ? const Value.absent()
-              : Value(address),
-      telephone:
-          telephone == null && nullToAbsent
-              ? const Value.absent()
-              : Value(telephone),
+      address: address == null && nullToAbsent
+          ? const Value.absent()
+          : Value(address),
+      telephone: telephone == null && nullToAbsent
+          ? const Value.absent()
+          : Value(telephone),
       isMobileCus: Value(isMobileCus),
       isTax: Value(isTax),
-      taxRegNo:
-          taxRegNo == null && nullToAbsent
-              ? const Value.absent()
-              : Value(taxRegNo),
+      taxRegNo: taxRegNo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(taxRegNo),
     );
   }
 
@@ -349,8 +342,9 @@ class CustomerData extends DataClass implements Insertable<CustomerData> {
       name: data.name.present ? data.name.value : this.name,
       address: data.address.present ? data.address.value : this.address,
       telephone: data.telephone.present ? data.telephone.value : this.telephone,
-      isMobileCus:
-          data.isMobileCus.present ? data.isMobileCus.value : this.isMobileCus,
+      isMobileCus: data.isMobileCus.present
+          ? data.isMobileCus.value
+          : this.isMobileCus,
       isTax: data.isTax.present ? data.isTax.value : this.isTax,
       taxRegNo: data.taxRegNo.present ? data.taxRegNo.value : this.taxRegNo,
     );
@@ -548,6 +542,16 @@ class $ItemTableTable extends ItemTable
       'PRIMARY KEY AUTOINCREMENT',
     ),
   );
+  static const VerificationMeta _itemIdMeta = const VerificationMeta('itemId');
+  @override
+  late final GeneratedColumn<int> itemId = GeneratedColumn<int>(
+    'item_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
   static const VerificationMeta _codeMeta = const VerificationMeta('code');
   @override
   late final GeneratedColumn<String> code = GeneratedColumn<String>(
@@ -658,9 +662,32 @@ class $ItemTableTable extends ItemTable
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _mainCategoryIdMeta = const VerificationMeta(
+    'mainCategoryId',
+  );
+  @override
+  late final GeneratedColumn<int> mainCategoryId = GeneratedColumn<int>(
+    'main_category_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _mainCategoryCodeMeta = const VerificationMeta(
+    'mainCategoryCode',
+  );
+  @override
+  late final GeneratedColumn<String> mainCategoryCode = GeneratedColumn<String>(
+    'main_category_code',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     indexNo,
+    itemId,
     code,
     name,
     model,
@@ -672,6 +699,8 @@ class $ItemTableTable extends ItemTable
     cl,
     bc,
     qty,
+    mainCategoryId,
+    mainCategoryCode,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -689,6 +718,12 @@ class $ItemTableTable extends ItemTable
       context.handle(
         _indexNoMeta,
         indexNo.isAcceptableOrUnknown(data['index_no']!, _indexNoMeta),
+      );
+    }
+    if (data.containsKey('item_id')) {
+      context.handle(
+        _itemIdMeta,
+        itemId.isAcceptableOrUnknown(data['item_id']!, _itemIdMeta),
       );
     }
     if (data.containsKey('code')) {
@@ -755,6 +790,24 @@ class $ItemTableTable extends ItemTable
         qty.isAcceptableOrUnknown(data['qty']!, _qtyMeta),
       );
     }
+    if (data.containsKey('main_category_id')) {
+      context.handle(
+        _mainCategoryIdMeta,
+        mainCategoryId.isAcceptableOrUnknown(
+          data['main_category_id']!,
+          _mainCategoryIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('main_category_code')) {
+      context.handle(
+        _mainCategoryCodeMeta,
+        mainCategoryCode.isAcceptableOrUnknown(
+          data['main_category_code']!,
+          _mainCategoryCodeMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -764,21 +817,22 @@ class $ItemTableTable extends ItemTable
   ItemTableData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return ItemTableData(
-      indexNo:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.int,
-            data['${effectivePrefix}index_no'],
-          )!,
-      code:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}code'],
-          )!,
-      name:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}name'],
-          )!,
+      indexNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}index_no'],
+      )!,
+      itemId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}item_id'],
+      ),
+      code: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}code'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
       model: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}model'],
@@ -811,11 +865,18 @@ class $ItemTableTable extends ItemTable
         DriftSqlType.string,
         data['${effectivePrefix}bc'],
       ),
-      qty:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.int,
-            data['${effectivePrefix}qty'],
-          )!,
+      qty: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}qty'],
+      )!,
+      mainCategoryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}main_category_id'],
+      ),
+      mainCategoryCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}main_category_code'],
+      ),
     );
   }
 
@@ -827,6 +888,7 @@ class $ItemTableTable extends ItemTable
 
 class ItemTableData extends DataClass implements Insertable<ItemTableData> {
   final int indexNo;
+  final int? itemId;
   final String code;
   final String name;
   final String? model;
@@ -838,8 +900,11 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
   final String? cl;
   final String? bc;
   final int qty;
+  final int? mainCategoryId;
+  final String? mainCategoryCode;
   const ItemTableData({
     required this.indexNo,
+    this.itemId,
     required this.code,
     required this.name,
     this.model,
@@ -851,11 +916,16 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
     this.cl,
     this.bc,
     required this.qty,
+    this.mainCategoryId,
+    this.mainCategoryCode,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['index_no'] = Variable<int>(indexNo);
+    if (!nullToAbsent || itemId != null) {
+      map['item_id'] = Variable<int>(itemId);
+    }
     map['code'] = Variable<String>(code);
     map['name'] = Variable<String>(name);
     if (!nullToAbsent || model != null) {
@@ -883,39 +953,50 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
       map['bc'] = Variable<String>(bc);
     }
     map['qty'] = Variable<int>(qty);
+    if (!nullToAbsent || mainCategoryId != null) {
+      map['main_category_id'] = Variable<int>(mainCategoryId);
+    }
+    if (!nullToAbsent || mainCategoryCode != null) {
+      map['main_category_code'] = Variable<String>(mainCategoryCode);
+    }
     return map;
   }
 
   ItemTableCompanion toCompanion(bool nullToAbsent) {
     return ItemTableCompanion(
       indexNo: Value(indexNo),
+      itemId: itemId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(itemId),
       code: Value(code),
       name: Value(name),
-      model:
-          model == null && nullToAbsent ? const Value.absent() : Value(model),
-      minPrice:
-          minPrice == null && nullToAbsent
-              ? const Value.absent()
-              : Value(minPrice),
-      maxPrice:
-          maxPrice == null && nullToAbsent
-              ? const Value.absent()
-              : Value(maxPrice),
-      batchNo:
-          batchNo == null && nullToAbsent
-              ? const Value.absent()
-              : Value(batchNo),
-      storeCode:
-          storeCode == null && nullToAbsent
-              ? const Value.absent()
-              : Value(storeCode),
-      taxRate:
-          taxRate == null && nullToAbsent
-              ? const Value.absent()
-              : Value(taxRate),
+      model: model == null && nullToAbsent
+          ? const Value.absent()
+          : Value(model),
+      minPrice: minPrice == null && nullToAbsent
+          ? const Value.absent()
+          : Value(minPrice),
+      maxPrice: maxPrice == null && nullToAbsent
+          ? const Value.absent()
+          : Value(maxPrice),
+      batchNo: batchNo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(batchNo),
+      storeCode: storeCode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(storeCode),
+      taxRate: taxRate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(taxRate),
       cl: cl == null && nullToAbsent ? const Value.absent() : Value(cl),
       bc: bc == null && nullToAbsent ? const Value.absent() : Value(bc),
       qty: Value(qty),
+      mainCategoryId: mainCategoryId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(mainCategoryId),
+      mainCategoryCode: mainCategoryCode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(mainCategoryCode),
     );
   }
 
@@ -926,6 +1007,7 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return ItemTableData(
       indexNo: serializer.fromJson<int>(json['indexNo']),
+      itemId: serializer.fromJson<int?>(json['itemId']),
       code: serializer.fromJson<String>(json['code']),
       name: serializer.fromJson<String>(json['name']),
       model: serializer.fromJson<String?>(json['model']),
@@ -937,6 +1019,8 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
       cl: serializer.fromJson<String?>(json['cl']),
       bc: serializer.fromJson<String?>(json['bc']),
       qty: serializer.fromJson<int>(json['qty']),
+      mainCategoryId: serializer.fromJson<int?>(json['mainCategoryId']),
+      mainCategoryCode: serializer.fromJson<String?>(json['mainCategoryCode']),
     );
   }
   @override
@@ -944,6 +1028,7 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'indexNo': serializer.toJson<int>(indexNo),
+      'itemId': serializer.toJson<int?>(itemId),
       'code': serializer.toJson<String>(code),
       'name': serializer.toJson<String>(name),
       'model': serializer.toJson<String?>(model),
@@ -955,11 +1040,14 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
       'cl': serializer.toJson<String?>(cl),
       'bc': serializer.toJson<String?>(bc),
       'qty': serializer.toJson<int>(qty),
+      'mainCategoryId': serializer.toJson<int?>(mainCategoryId),
+      'mainCategoryCode': serializer.toJson<String?>(mainCategoryCode),
     };
   }
 
   ItemTableData copyWith({
     int? indexNo,
+    Value<int?> itemId = const Value.absent(),
     String? code,
     String? name,
     Value<String?> model = const Value.absent(),
@@ -971,8 +1059,11 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
     Value<String?> cl = const Value.absent(),
     Value<String?> bc = const Value.absent(),
     int? qty,
+    Value<int?> mainCategoryId = const Value.absent(),
+    Value<String?> mainCategoryCode = const Value.absent(),
   }) => ItemTableData(
     indexNo: indexNo ?? this.indexNo,
+    itemId: itemId.present ? itemId.value : this.itemId,
     code: code ?? this.code,
     name: name ?? this.name,
     model: model.present ? model.value : this.model,
@@ -984,10 +1075,17 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
     cl: cl.present ? cl.value : this.cl,
     bc: bc.present ? bc.value : this.bc,
     qty: qty ?? this.qty,
+    mainCategoryId: mainCategoryId.present
+        ? mainCategoryId.value
+        : this.mainCategoryId,
+    mainCategoryCode: mainCategoryCode.present
+        ? mainCategoryCode.value
+        : this.mainCategoryCode,
   );
   ItemTableData copyWithCompanion(ItemTableCompanion data) {
     return ItemTableData(
       indexNo: data.indexNo.present ? data.indexNo.value : this.indexNo,
+      itemId: data.itemId.present ? data.itemId.value : this.itemId,
       code: data.code.present ? data.code.value : this.code,
       name: data.name.present ? data.name.value : this.name,
       model: data.model.present ? data.model.value : this.model,
@@ -999,6 +1097,12 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
       cl: data.cl.present ? data.cl.value : this.cl,
       bc: data.bc.present ? data.bc.value : this.bc,
       qty: data.qty.present ? data.qty.value : this.qty,
+      mainCategoryId: data.mainCategoryId.present
+          ? data.mainCategoryId.value
+          : this.mainCategoryId,
+      mainCategoryCode: data.mainCategoryCode.present
+          ? data.mainCategoryCode.value
+          : this.mainCategoryCode,
     );
   }
 
@@ -1006,6 +1110,7 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
   String toString() {
     return (StringBuffer('ItemTableData(')
           ..write('indexNo: $indexNo, ')
+          ..write('itemId: $itemId, ')
           ..write('code: $code, ')
           ..write('name: $name, ')
           ..write('model: $model, ')
@@ -1016,7 +1121,9 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
           ..write('taxRate: $taxRate, ')
           ..write('cl: $cl, ')
           ..write('bc: $bc, ')
-          ..write('qty: $qty')
+          ..write('qty: $qty, ')
+          ..write('mainCategoryId: $mainCategoryId, ')
+          ..write('mainCategoryCode: $mainCategoryCode')
           ..write(')'))
         .toString();
   }
@@ -1024,6 +1131,7 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
   @override
   int get hashCode => Object.hash(
     indexNo,
+    itemId,
     code,
     name,
     model,
@@ -1035,12 +1143,15 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
     cl,
     bc,
     qty,
+    mainCategoryId,
+    mainCategoryCode,
   );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is ItemTableData &&
           other.indexNo == this.indexNo &&
+          other.itemId == this.itemId &&
           other.code == this.code &&
           other.name == this.name &&
           other.model == this.model &&
@@ -1051,11 +1162,14 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
           other.taxRate == this.taxRate &&
           other.cl == this.cl &&
           other.bc == this.bc &&
-          other.qty == this.qty);
+          other.qty == this.qty &&
+          other.mainCategoryId == this.mainCategoryId &&
+          other.mainCategoryCode == this.mainCategoryCode);
 }
 
 class ItemTableCompanion extends UpdateCompanion<ItemTableData> {
   final Value<int> indexNo;
+  final Value<int?> itemId;
   final Value<String> code;
   final Value<String> name;
   final Value<String?> model;
@@ -1067,8 +1181,11 @@ class ItemTableCompanion extends UpdateCompanion<ItemTableData> {
   final Value<String?> cl;
   final Value<String?> bc;
   final Value<int> qty;
+  final Value<int?> mainCategoryId;
+  final Value<String?> mainCategoryCode;
   const ItemTableCompanion({
     this.indexNo = const Value.absent(),
+    this.itemId = const Value.absent(),
     this.code = const Value.absent(),
     this.name = const Value.absent(),
     this.model = const Value.absent(),
@@ -1080,9 +1197,12 @@ class ItemTableCompanion extends UpdateCompanion<ItemTableData> {
     this.cl = const Value.absent(),
     this.bc = const Value.absent(),
     this.qty = const Value.absent(),
+    this.mainCategoryId = const Value.absent(),
+    this.mainCategoryCode = const Value.absent(),
   });
   ItemTableCompanion.insert({
     this.indexNo = const Value.absent(),
+    this.itemId = const Value.absent(),
     required String code,
     required String name,
     this.model = const Value.absent(),
@@ -1094,10 +1214,13 @@ class ItemTableCompanion extends UpdateCompanion<ItemTableData> {
     this.cl = const Value.absent(),
     this.bc = const Value.absent(),
     this.qty = const Value.absent(),
+    this.mainCategoryId = const Value.absent(),
+    this.mainCategoryCode = const Value.absent(),
   }) : code = Value(code),
        name = Value(name);
   static Insertable<ItemTableData> custom({
     Expression<int>? indexNo,
+    Expression<int>? itemId,
     Expression<String>? code,
     Expression<String>? name,
     Expression<String>? model,
@@ -1109,9 +1232,12 @@ class ItemTableCompanion extends UpdateCompanion<ItemTableData> {
     Expression<String>? cl,
     Expression<String>? bc,
     Expression<int>? qty,
+    Expression<int>? mainCategoryId,
+    Expression<String>? mainCategoryCode,
   }) {
     return RawValuesInsertable({
       if (indexNo != null) 'index_no': indexNo,
+      if (itemId != null) 'item_id': itemId,
       if (code != null) 'code': code,
       if (name != null) 'name': name,
       if (model != null) 'model': model,
@@ -1123,11 +1249,14 @@ class ItemTableCompanion extends UpdateCompanion<ItemTableData> {
       if (cl != null) 'cl': cl,
       if (bc != null) 'bc': bc,
       if (qty != null) 'qty': qty,
+      if (mainCategoryId != null) 'main_category_id': mainCategoryId,
+      if (mainCategoryCode != null) 'main_category_code': mainCategoryCode,
     });
   }
 
   ItemTableCompanion copyWith({
     Value<int>? indexNo,
+    Value<int?>? itemId,
     Value<String>? code,
     Value<String>? name,
     Value<String?>? model,
@@ -1139,9 +1268,12 @@ class ItemTableCompanion extends UpdateCompanion<ItemTableData> {
     Value<String?>? cl,
     Value<String?>? bc,
     Value<int>? qty,
+    Value<int?>? mainCategoryId,
+    Value<String?>? mainCategoryCode,
   }) {
     return ItemTableCompanion(
       indexNo: indexNo ?? this.indexNo,
+      itemId: itemId ?? this.itemId,
       code: code ?? this.code,
       name: name ?? this.name,
       model: model ?? this.model,
@@ -1153,6 +1285,8 @@ class ItemTableCompanion extends UpdateCompanion<ItemTableData> {
       cl: cl ?? this.cl,
       bc: bc ?? this.bc,
       qty: qty ?? this.qty,
+      mainCategoryId: mainCategoryId ?? this.mainCategoryId,
+      mainCategoryCode: mainCategoryCode ?? this.mainCategoryCode,
     );
   }
 
@@ -1161,6 +1295,9 @@ class ItemTableCompanion extends UpdateCompanion<ItemTableData> {
     final map = <String, Expression>{};
     if (indexNo.present) {
       map['index_no'] = Variable<int>(indexNo.value);
+    }
+    if (itemId.present) {
+      map['item_id'] = Variable<int>(itemId.value);
     }
     if (code.present) {
       map['code'] = Variable<String>(code.value);
@@ -1195,6 +1332,12 @@ class ItemTableCompanion extends UpdateCompanion<ItemTableData> {
     if (qty.present) {
       map['qty'] = Variable<int>(qty.value);
     }
+    if (mainCategoryId.present) {
+      map['main_category_id'] = Variable<int>(mainCategoryId.value);
+    }
+    if (mainCategoryCode.present) {
+      map['main_category_code'] = Variable<String>(mainCategoryCode.value);
+    }
     return map;
   }
 
@@ -1202,6 +1345,7 @@ class ItemTableCompanion extends UpdateCompanion<ItemTableData> {
   String toString() {
     return (StringBuffer('ItemTableCompanion(')
           ..write('indexNo: $indexNo, ')
+          ..write('itemId: $itemId, ')
           ..write('code: $code, ')
           ..write('name: $name, ')
           ..write('model: $model, ')
@@ -1212,7 +1356,9 @@ class ItemTableCompanion extends UpdateCompanion<ItemTableData> {
           ..write('taxRate: $taxRate, ')
           ..write('cl: $cl, ')
           ..write('bc: $bc, ')
-          ..write('qty: $qty')
+          ..write('qty: $qty, ')
+          ..write('mainCategoryId: $mainCategoryId, ')
+          ..write('mainCategoryCode: $mainCategoryCode')
           ..write(')'))
         .toString();
   }
@@ -1284,11 +1430,10 @@ class $RootTableTable extends RootTable
   RootTableData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return RootTableData(
-      code:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}code'],
-          )!,
+      code: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}code'],
+      )!,
       description: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}description'],
@@ -1319,10 +1464,9 @@ class RootTableData extends DataClass implements Insertable<RootTableData> {
   RootTableCompanion toCompanion(bool nullToAbsent) {
     return RootTableCompanion(
       code: Value(code),
-      description:
-          description == null && nullToAbsent
-              ? const Value.absent()
-              : Value(description),
+      description: description == null && nullToAbsent
+          ? const Value.absent()
+          : Value(description),
     );
   }
 
@@ -1355,8 +1499,9 @@ class RootTableData extends DataClass implements Insertable<RootTableData> {
   RootTableData copyWithCompanion(RootTableCompanion data) {
     return RootTableData(
       code: data.code.present ? data.code.value : this.code,
-      description:
-          data.description.present ? data.description.value : this.description,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
     );
   }
 
@@ -1509,11 +1654,10 @@ class $StoreTable extends db_store.Store
   StoreData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return StoreData(
-      code:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}code'],
-          )!,
+      code: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}code'],
+      )!,
       description: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}description'],
@@ -1544,10 +1688,9 @@ class StoreData extends DataClass implements Insertable<StoreData> {
   StoreCompanion toCompanion(bool nullToAbsent) {
     return StoreCompanion(
       code: Value(code),
-      description:
-          description == null && nullToAbsent
-              ? const Value.absent()
-              : Value(description),
+      description: description == null && nullToAbsent
+          ? const Value.absent()
+          : Value(description),
     );
   }
 
@@ -1580,8 +1723,9 @@ class StoreData extends DataClass implements Insertable<StoreData> {
   StoreData copyWithCompanion(StoreCompanion data) {
     return StoreData(
       code: data.code.present ? data.code.value : this.code,
-      description:
-          data.description.present ? data.description.value : this.description,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
     );
   }
 
@@ -1750,21 +1894,18 @@ class $OperatorTable extends Operator
   OperatorData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return OperatorData(
-      macAddress:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}mac_address'],
-          )!,
-      opCode:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}op_code'],
-          )!,
-      opName:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}op_name'],
-          )!,
+      macAddress: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mac_address'],
+      )!,
+      opCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}op_code'],
+      )!,
+      opName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}op_name'],
+      )!,
     );
   }
 
@@ -1829,8 +1970,9 @@ class OperatorData extends DataClass implements Insertable<OperatorData> {
       );
   OperatorData copyWithCompanion(OperatorCompanion data) {
     return OperatorData(
-      macAddress:
-          data.macAddress.present ? data.macAddress.value : this.macAddress,
+      macAddress: data.macAddress.present
+          ? data.macAddress.value
+          : this.macAddress,
       opCode: data.opCode.present ? data.opCode.value : this.opCode,
       opName: data.opName.present ? data.opName.value : this.opName,
     );
@@ -2072,16 +2214,14 @@ class $UserProfileTable extends UserProfile
   UserProfileData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return UserProfileData(
-      macAddress:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}mac_address'],
-          )!,
-      userName:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}user_name'],
-          )!,
+      macAddress: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mac_address'],
+      )!,
+      userName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_name'],
+      )!,
       nicNo: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}nic_no'],
@@ -2146,18 +2286,18 @@ class UserProfileData extends DataClass implements Insertable<UserProfileData> {
     return UserProfileCompanion(
       macAddress: Value(macAddress),
       userName: Value(userName),
-      nicNo:
-          nicNo == null && nullToAbsent ? const Value.absent() : Value(nicNo),
-      address:
-          address == null && nullToAbsent
-              ? const Value.absent()
-              : Value(address),
-      email:
-          email == null && nullToAbsent ? const Value.absent() : Value(email),
-      mobileNo:
-          mobileNo == null && nullToAbsent
-              ? const Value.absent()
-              : Value(mobileNo),
+      nicNo: nicNo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nicNo),
+      address: address == null && nullToAbsent
+          ? const Value.absent()
+          : Value(address),
+      email: email == null && nullToAbsent
+          ? const Value.absent()
+          : Value(email),
+      mobileNo: mobileNo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(mobileNo),
     );
   }
 
@@ -2205,8 +2345,9 @@ class UserProfileData extends DataClass implements Insertable<UserProfileData> {
   );
   UserProfileData copyWithCompanion(UserProfileCompanion data) {
     return UserProfileData(
-      macAddress:
-          data.macAddress.present ? data.macAddress.value : this.macAddress,
+      macAddress: data.macAddress.present
+          ? data.macAddress.value
+          : this.macAddress,
       userName: data.userName.present ? data.userName.value : this.userName,
       nicNo: data.nicNo.present ? data.nicNo.value : this.nicNo,
       address: data.address.present ? data.address.value : this.address,
@@ -2494,36 +2635,30 @@ class $ItemMovementTable extends ItemMovement
   ItemMovementData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return ItemMovementData(
-      indexNo:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.int,
-            data['${effectivePrefix}index_no'],
-          )!,
-      code:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}code'],
-          )!,
-      batch:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}batch'],
-          )!,
-      qin:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.double,
-            data['${effectivePrefix}qin'],
-          )!,
-      qout:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.double,
-            data['${effectivePrefix}qout'],
-          )!,
-      status:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}status'],
-          )!,
+      indexNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}index_no'],
+      )!,
+      code: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}code'],
+      )!,
+      batch: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}batch'],
+      )!,
+      qin: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}qin'],
+      )!,
+      qout: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}qout'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
     );
   }
 
@@ -2887,31 +3022,26 @@ class $ItemFreeTable extends ItemFree
   ItemFreeData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return ItemFreeData(
-      indexNo:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.int,
-            data['${effectivePrefix}index_no'],
-          )!,
-      code:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}code'],
-          )!,
-      description:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}description'],
-          )!,
-      qty:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.double,
-            data['${effectivePrefix}qty'],
-          )!,
-      noOfItemsFree:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.int,
-            data['${effectivePrefix}no_of_items_free'],
-          )!,
+      indexNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}index_no'],
+      )!,
+      code: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}code'],
+      )!,
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      )!,
+      qty: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}qty'],
+      )!,
+      noOfItemsFree: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}no_of_items_free'],
+      )!,
     );
   }
 
@@ -2997,13 +3127,13 @@ class ItemFreeData extends DataClass implements Insertable<ItemFreeData> {
     return ItemFreeData(
       indexNo: data.indexNo.present ? data.indexNo.value : this.indexNo,
       code: data.code.present ? data.code.value : this.code,
-      description:
-          data.description.present ? data.description.value : this.description,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
       qty: data.qty.present ? data.qty.value : this.qty,
-      noOfItemsFree:
-          data.noOfItemsFree.present
-              ? data.noOfItemsFree.value
-              : this.noOfItemsFree,
+      noOfItemsFree: data.noOfItemsFree.present
+          ? data.noOfItemsFree.value
+          : this.noOfItemsFree,
     );
   }
 
@@ -3567,36 +3697,30 @@ class $TSLSumTable extends TSLSum with TableInfo<$TSLSumTable, TSLSumData> {
   TSLSumData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return TSLSumData(
-      indexNo:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.int,
-            data['${effectivePrefix}index_no'],
-          )!,
-      slNo:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}sl_no'],
-          )!,
-      slDate:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}sl_date'],
-          )!,
-      invNo:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}inv_no'],
-          )!,
-      totAmount:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.double,
-            data['${effectivePrefix}tot_amount'],
-          )!,
-      netAmount:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.double,
-            data['${effectivePrefix}net_amount'],
-          )!,
+      indexNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}index_no'],
+      )!,
+      slNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sl_no'],
+      )!,
+      slDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sl_date'],
+      )!,
+      invNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}inv_no'],
+      )!,
+      totAmount: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}tot_amount'],
+      )!,
+      netAmount: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}net_amount'],
+      )!,
       returnTotal: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}return_total'],
@@ -3621,26 +3745,22 @@ class $TSLSumTable extends TSLSum with TableInfo<$TSLSumTable, TSLSumData> {
         DriftSqlType.double,
         data['${effectivePrefix}discount_amount'],
       ),
-      customerCode:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}customer_code'],
-          )!,
-      status:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}status'],
-          )!,
-      isUpload:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.bool,
-            data['${effectivePrefix}is_upload'],
-          )!,
-      operator:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}operator'],
-          )!,
+      customerCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}customer_code'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      isUpload: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_upload'],
+      )!,
+      operator: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}operator'],
+      )!,
       cl: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}cl'],
@@ -3657,11 +3777,10 @@ class $TSLSumTable extends TSLSum with TableInfo<$TSLSumTable, TSLSumData> {
         DriftSqlType.string,
         data['${effectivePrefix}longitude'],
       ),
-      storeCode:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}store_code'],
-          )!,
+      storeCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}store_code'],
+      )!,
       refNo: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}ref_no'],
@@ -3780,47 +3899,40 @@ class TSLSumData extends DataClass implements Insertable<TSLSumData> {
       invNo: Value(invNo),
       totAmount: Value(totAmount),
       netAmount: Value(netAmount),
-      returnTotal:
-          returnTotal == null && nullToAbsent
-              ? const Value.absent()
-              : Value(returnTotal),
-      cashAmount:
-          cashAmount == null && nullToAbsent
-              ? const Value.absent()
-              : Value(cashAmount),
-      chqAmount:
-          chqAmount == null && nullToAbsent
-              ? const Value.absent()
-              : Value(chqAmount),
-      creditAmount:
-          creditAmount == null && nullToAbsent
-              ? const Value.absent()
-              : Value(creditAmount),
-      discountType:
-          discountType == null && nullToAbsent
-              ? const Value.absent()
-              : Value(discountType),
-      discountAmount:
-          discountAmount == null && nullToAbsent
-              ? const Value.absent()
-              : Value(discountAmount),
+      returnTotal: returnTotal == null && nullToAbsent
+          ? const Value.absent()
+          : Value(returnTotal),
+      cashAmount: cashAmount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cashAmount),
+      chqAmount: chqAmount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(chqAmount),
+      creditAmount: creditAmount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(creditAmount),
+      discountType: discountType == null && nullToAbsent
+          ? const Value.absent()
+          : Value(discountType),
+      discountAmount: discountAmount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(discountAmount),
       customerCode: Value(customerCode),
       status: Value(status),
       isUpload: Value(isUpload),
       operator: Value(operator),
       cl: cl == null && nullToAbsent ? const Value.absent() : Value(cl),
       bc: bc == null && nullToAbsent ? const Value.absent() : Value(bc),
-      latitude:
-          latitude == null && nullToAbsent
-              ? const Value.absent()
-              : Value(latitude),
-      longitude:
-          longitude == null && nullToAbsent
-              ? const Value.absent()
-              : Value(longitude),
+      latitude: latitude == null && nullToAbsent
+          ? const Value.absent()
+          : Value(latitude),
+      longitude: longitude == null && nullToAbsent
+          ? const Value.absent()
+          : Value(longitude),
       storeCode: Value(storeCode),
-      refNo:
-          refNo == null && nullToAbsent ? const Value.absent() : Value(refNo),
+      refNo: refNo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(refNo),
     );
   }
 
@@ -3918,8 +4030,9 @@ class TSLSumData extends DataClass implements Insertable<TSLSumData> {
     chqAmount: chqAmount.present ? chqAmount.value : this.chqAmount,
     creditAmount: creditAmount.present ? creditAmount.value : this.creditAmount,
     discountType: discountType.present ? discountType.value : this.discountType,
-    discountAmount:
-        discountAmount.present ? discountAmount.value : this.discountAmount,
+    discountAmount: discountAmount.present
+        ? discountAmount.value
+        : this.discountAmount,
     customerCode: customerCode ?? this.customerCode,
     status: status ?? this.status,
     isUpload: isUpload ?? this.isUpload,
@@ -3939,27 +4052,25 @@ class TSLSumData extends DataClass implements Insertable<TSLSumData> {
       invNo: data.invNo.present ? data.invNo.value : this.invNo,
       totAmount: data.totAmount.present ? data.totAmount.value : this.totAmount,
       netAmount: data.netAmount.present ? data.netAmount.value : this.netAmount,
-      returnTotal:
-          data.returnTotal.present ? data.returnTotal.value : this.returnTotal,
-      cashAmount:
-          data.cashAmount.present ? data.cashAmount.value : this.cashAmount,
+      returnTotal: data.returnTotal.present
+          ? data.returnTotal.value
+          : this.returnTotal,
+      cashAmount: data.cashAmount.present
+          ? data.cashAmount.value
+          : this.cashAmount,
       chqAmount: data.chqAmount.present ? data.chqAmount.value : this.chqAmount,
-      creditAmount:
-          data.creditAmount.present
-              ? data.creditAmount.value
-              : this.creditAmount,
-      discountType:
-          data.discountType.present
-              ? data.discountType.value
-              : this.discountType,
-      discountAmount:
-          data.discountAmount.present
-              ? data.discountAmount.value
-              : this.discountAmount,
-      customerCode:
-          data.customerCode.present
-              ? data.customerCode.value
-              : this.customerCode,
+      creditAmount: data.creditAmount.present
+          ? data.creditAmount.value
+          : this.creditAmount,
+      discountType: data.discountType.present
+          ? data.discountType.value
+          : this.discountType,
+      discountAmount: data.discountAmount.present
+          ? data.discountAmount.value
+          : this.discountAmount,
+      customerCode: data.customerCode.present
+          ? data.customerCode.value
+          : this.customerCode,
       status: data.status.present ? data.status.value : this.status,
       isUpload: data.isUpload.present ? data.isUpload.value : this.isUpload,
       operator: data.operator.present ? data.operator.value : this.operator,
@@ -4781,36 +4892,30 @@ class $TSLSumTempTable extends TSLSumTemp
   TSLSumTempData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return TSLSumTempData(
-      indexNo:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.int,
-            data['${effectivePrefix}index_no'],
-          )!,
-      slNo:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}sl_no'],
-          )!,
-      slDate:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}sl_date'],
-          )!,
-      invNo:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}inv_no'],
-          )!,
-      totAmount:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.double,
-            data['${effectivePrefix}tot_amount'],
-          )!,
-      netAmount:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.double,
-            data['${effectivePrefix}net_amount'],
-          )!,
+      indexNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}index_no'],
+      )!,
+      slNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sl_no'],
+      )!,
+      slDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sl_date'],
+      )!,
+      invNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}inv_no'],
+      )!,
+      totAmount: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}tot_amount'],
+      )!,
+      netAmount: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}net_amount'],
+      )!,
       returnTotal: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}return_total'],
@@ -4835,26 +4940,22 @@ class $TSLSumTempTable extends TSLSumTemp
         DriftSqlType.double,
         data['${effectivePrefix}discount_amount'],
       ),
-      customerCode:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}customer_code'],
-          )!,
-      status:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}status'],
-          )!,
-      isUpload:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.bool,
-            data['${effectivePrefix}is_upload'],
-          )!,
-      operator:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}operator'],
-          )!,
+      customerCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}customer_code'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      isUpload: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_upload'],
+      )!,
+      operator: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}operator'],
+      )!,
       cl: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}cl'],
@@ -4871,11 +4972,10 @@ class $TSLSumTempTable extends TSLSumTemp
         DriftSqlType.string,
         data['${effectivePrefix}longitude'],
       ),
-      storeCode:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}store_code'],
-          )!,
+      storeCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}store_code'],
+      )!,
       refNo: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}ref_no'],
@@ -4994,47 +5094,40 @@ class TSLSumTempData extends DataClass implements Insertable<TSLSumTempData> {
       invNo: Value(invNo),
       totAmount: Value(totAmount),
       netAmount: Value(netAmount),
-      returnTotal:
-          returnTotal == null && nullToAbsent
-              ? const Value.absent()
-              : Value(returnTotal),
-      cashAmount:
-          cashAmount == null && nullToAbsent
-              ? const Value.absent()
-              : Value(cashAmount),
-      chqAmount:
-          chqAmount == null && nullToAbsent
-              ? const Value.absent()
-              : Value(chqAmount),
-      creditAmount:
-          creditAmount == null && nullToAbsent
-              ? const Value.absent()
-              : Value(creditAmount),
-      discountType:
-          discountType == null && nullToAbsent
-              ? const Value.absent()
-              : Value(discountType),
-      discountAmount:
-          discountAmount == null && nullToAbsent
-              ? const Value.absent()
-              : Value(discountAmount),
+      returnTotal: returnTotal == null && nullToAbsent
+          ? const Value.absent()
+          : Value(returnTotal),
+      cashAmount: cashAmount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cashAmount),
+      chqAmount: chqAmount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(chqAmount),
+      creditAmount: creditAmount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(creditAmount),
+      discountType: discountType == null && nullToAbsent
+          ? const Value.absent()
+          : Value(discountType),
+      discountAmount: discountAmount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(discountAmount),
       customerCode: Value(customerCode),
       status: Value(status),
       isUpload: Value(isUpload),
       operator: Value(operator),
       cl: cl == null && nullToAbsent ? const Value.absent() : Value(cl),
       bc: bc == null && nullToAbsent ? const Value.absent() : Value(bc),
-      latitude:
-          latitude == null && nullToAbsent
-              ? const Value.absent()
-              : Value(latitude),
-      longitude:
-          longitude == null && nullToAbsent
-              ? const Value.absent()
-              : Value(longitude),
+      latitude: latitude == null && nullToAbsent
+          ? const Value.absent()
+          : Value(latitude),
+      longitude: longitude == null && nullToAbsent
+          ? const Value.absent()
+          : Value(longitude),
       storeCode: Value(storeCode),
-      refNo:
-          refNo == null && nullToAbsent ? const Value.absent() : Value(refNo),
+      refNo: refNo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(refNo),
     );
   }
 
@@ -5132,8 +5225,9 @@ class TSLSumTempData extends DataClass implements Insertable<TSLSumTempData> {
     chqAmount: chqAmount.present ? chqAmount.value : this.chqAmount,
     creditAmount: creditAmount.present ? creditAmount.value : this.creditAmount,
     discountType: discountType.present ? discountType.value : this.discountType,
-    discountAmount:
-        discountAmount.present ? discountAmount.value : this.discountAmount,
+    discountAmount: discountAmount.present
+        ? discountAmount.value
+        : this.discountAmount,
     customerCode: customerCode ?? this.customerCode,
     status: status ?? this.status,
     isUpload: isUpload ?? this.isUpload,
@@ -5153,27 +5247,25 @@ class TSLSumTempData extends DataClass implements Insertable<TSLSumTempData> {
       invNo: data.invNo.present ? data.invNo.value : this.invNo,
       totAmount: data.totAmount.present ? data.totAmount.value : this.totAmount,
       netAmount: data.netAmount.present ? data.netAmount.value : this.netAmount,
-      returnTotal:
-          data.returnTotal.present ? data.returnTotal.value : this.returnTotal,
-      cashAmount:
-          data.cashAmount.present ? data.cashAmount.value : this.cashAmount,
+      returnTotal: data.returnTotal.present
+          ? data.returnTotal.value
+          : this.returnTotal,
+      cashAmount: data.cashAmount.present
+          ? data.cashAmount.value
+          : this.cashAmount,
       chqAmount: data.chqAmount.present ? data.chqAmount.value : this.chqAmount,
-      creditAmount:
-          data.creditAmount.present
-              ? data.creditAmount.value
-              : this.creditAmount,
-      discountType:
-          data.discountType.present
-              ? data.discountType.value
-              : this.discountType,
-      discountAmount:
-          data.discountAmount.present
-              ? data.discountAmount.value
-              : this.discountAmount,
-      customerCode:
-          data.customerCode.present
-              ? data.customerCode.value
-              : this.customerCode,
+      creditAmount: data.creditAmount.present
+          ? data.creditAmount.value
+          : this.creditAmount,
+      discountType: data.discountType.present
+          ? data.discountType.value
+          : this.discountType,
+      discountAmount: data.discountAmount.present
+          ? data.discountAmount.value
+          : this.discountAmount,
+      customerCode: data.customerCode.present
+          ? data.customerCode.value
+          : this.customerCode,
       status: data.status.present ? data.status.value : this.status,
       isUpload: data.isUpload.present ? data.isUpload.value : this.isUpload,
       operator: data.operator.present ? data.operator.value : this.operator,
@@ -5645,6 +5737,28 @@ class $TSLSalesDetailTable extends TSLSalesDetail
     type: DriftSqlType.double,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _discountMeta = const VerificationMeta(
+    'discount',
+  );
+  @override
+  late final GeneratedColumn<double> discount = GeneratedColumn<double>(
+    'discount',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _disAmountMeta = const VerificationMeta(
+    'disAmount',
+  );
+  @override
+  late final GeneratedColumn<double> disAmount = GeneratedColumn<double>(
+    'dis_amount',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _qtyMeta = const VerificationMeta('qty');
   @override
   late final GeneratedColumn<double> qty = GeneratedColumn<double>(
@@ -5760,6 +5874,8 @@ class $TSLSalesDetailTable extends TSLSalesDetail
     batchNo,
     salesPrice,
     maxPrice,
+    discount,
+    disAmount,
     qty,
     status,
     isUpload,
@@ -5839,6 +5955,18 @@ class $TSLSalesDetailTable extends TSLSalesDetail
         maxPrice.isAcceptableOrUnknown(data['max_price']!, _maxPriceMeta),
       );
     }
+    if (data.containsKey('discount')) {
+      context.handle(
+        _discountMeta,
+        discount.isAcceptableOrUnknown(data['discount']!, _discountMeta),
+      );
+    }
+    if (data.containsKey('dis_amount')) {
+      context.handle(
+        _disAmountMeta,
+        disAmount.isAcceptableOrUnknown(data['dis_amount']!, _disAmountMeta),
+      );
+    }
     if (data.containsKey('qty')) {
       context.handle(
         _qtyMeta,
@@ -5905,26 +6033,22 @@ class $TSLSalesDetailTable extends TSLSalesDetail
   TSLSalesDetailData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return TSLSalesDetailData(
-      indexNo:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.int,
-            data['${effectivePrefix}index_no'],
-          )!,
-      slNo:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}sl_no'],
-          )!,
-      itemCode:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}item_code'],
-          )!,
-      storeCode:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}store_code'],
-          )!,
+      indexNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}index_no'],
+      )!,
+      slNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sl_no'],
+      )!,
+      itemCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}item_code'],
+      )!,
+      storeCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}store_code'],
+      )!,
       description: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}description'],
@@ -5941,6 +6065,14 @@ class $TSLSalesDetailTable extends TSLSalesDetail
         DriftSqlType.double,
         data['${effectivePrefix}max_price'],
       ),
+      discount: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}discount'],
+      ),
+      disAmount: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}dis_amount'],
+      ),
       qty: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}qty'],
@@ -5949,21 +6081,18 @@ class $TSLSalesDetailTable extends TSLSalesDetail
         DriftSqlType.string,
         data['${effectivePrefix}status'],
       ),
-      isUpload:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.bool,
-            data['${effectivePrefix}is_upload'],
-          )!,
-      isReturn:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.bool,
-            data['${effectivePrefix}is_return'],
-          )!,
-      isFree:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.bool,
-            data['${effectivePrefix}is_free'],
-          )!,
+      isUpload: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_upload'],
+      )!,
+      isReturn: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_return'],
+      )!,
+      isFree: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_free'],
+      )!,
       freeQty: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}free_qty'],
@@ -5999,6 +6128,8 @@ class TSLSalesDetailData extends DataClass
   final String? batchNo;
   final double? salesPrice;
   final double? maxPrice;
+  final double? discount;
+  final double? disAmount;
   final double? qty;
   final String? status;
   final bool isUpload;
@@ -6017,6 +6148,8 @@ class TSLSalesDetailData extends DataClass
     this.batchNo,
     this.salesPrice,
     this.maxPrice,
+    this.discount,
+    this.disAmount,
     this.qty,
     this.status,
     required this.isUpload,
@@ -6045,6 +6178,12 @@ class TSLSalesDetailData extends DataClass
     }
     if (!nullToAbsent || maxPrice != null) {
       map['max_price'] = Variable<double>(maxPrice);
+    }
+    if (!nullToAbsent || discount != null) {
+      map['discount'] = Variable<double>(discount);
+    }
+    if (!nullToAbsent || disAmount != null) {
+      map['dis_amount'] = Variable<double>(disAmount);
     }
     if (!nullToAbsent || qty != null) {
       map['qty'] = Variable<double>(qty);
@@ -6076,44 +6215,43 @@ class TSLSalesDetailData extends DataClass
       slNo: Value(slNo),
       itemCode: Value(itemCode),
       storeCode: Value(storeCode),
-      description:
-          description == null && nullToAbsent
-              ? const Value.absent()
-              : Value(description),
-      batchNo:
-          batchNo == null && nullToAbsent
-              ? const Value.absent()
-              : Value(batchNo),
-      salesPrice:
-          salesPrice == null && nullToAbsent
-              ? const Value.absent()
-              : Value(salesPrice),
-      maxPrice:
-          maxPrice == null && nullToAbsent
-              ? const Value.absent()
-              : Value(maxPrice),
+      description: description == null && nullToAbsent
+          ? const Value.absent()
+          : Value(description),
+      batchNo: batchNo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(batchNo),
+      salesPrice: salesPrice == null && nullToAbsent
+          ? const Value.absent()
+          : Value(salesPrice),
+      maxPrice: maxPrice == null && nullToAbsent
+          ? const Value.absent()
+          : Value(maxPrice),
+      discount: discount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(discount),
+      disAmount: disAmount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(disAmount),
       qty: qty == null && nullToAbsent ? const Value.absent() : Value(qty),
-      status:
-          status == null && nullToAbsent ? const Value.absent() : Value(status),
+      status: status == null && nullToAbsent
+          ? const Value.absent()
+          : Value(status),
       isUpload: Value(isUpload),
       isReturn: Value(isReturn),
       isFree: Value(isFree),
-      freeQty:
-          freeQty == null && nullToAbsent
-              ? const Value.absent()
-              : Value(freeQty),
-      freeItem:
-          freeItem == null && nullToAbsent
-              ? const Value.absent()
-              : Value(freeItem),
-      returnQty:
-          returnQty == null && nullToAbsent
-              ? const Value.absent()
-              : Value(returnQty),
-      returnReason:
-          returnReason == null && nullToAbsent
-              ? const Value.absent()
-              : Value(returnReason),
+      freeQty: freeQty == null && nullToAbsent
+          ? const Value.absent()
+          : Value(freeQty),
+      freeItem: freeItem == null && nullToAbsent
+          ? const Value.absent()
+          : Value(freeItem),
+      returnQty: returnQty == null && nullToAbsent
+          ? const Value.absent()
+          : Value(returnQty),
+      returnReason: returnReason == null && nullToAbsent
+          ? const Value.absent()
+          : Value(returnReason),
     );
   }
 
@@ -6131,6 +6269,8 @@ class TSLSalesDetailData extends DataClass
       batchNo: serializer.fromJson<String?>(json['batchNo']),
       salesPrice: serializer.fromJson<double?>(json['salesPrice']),
       maxPrice: serializer.fromJson<double?>(json['maxPrice']),
+      discount: serializer.fromJson<double?>(json['discount']),
+      disAmount: serializer.fromJson<double?>(json['disAmount']),
       qty: serializer.fromJson<double?>(json['qty']),
       status: serializer.fromJson<String?>(json['status']),
       isUpload: serializer.fromJson<bool>(json['isUpload']),
@@ -6154,6 +6294,8 @@ class TSLSalesDetailData extends DataClass
       'batchNo': serializer.toJson<String?>(batchNo),
       'salesPrice': serializer.toJson<double?>(salesPrice),
       'maxPrice': serializer.toJson<double?>(maxPrice),
+      'discount': serializer.toJson<double?>(discount),
+      'disAmount': serializer.toJson<double?>(disAmount),
       'qty': serializer.toJson<double?>(qty),
       'status': serializer.toJson<String?>(status),
       'isUpload': serializer.toJson<bool>(isUpload),
@@ -6175,6 +6317,8 @@ class TSLSalesDetailData extends DataClass
     Value<String?> batchNo = const Value.absent(),
     Value<double?> salesPrice = const Value.absent(),
     Value<double?> maxPrice = const Value.absent(),
+    Value<double?> discount = const Value.absent(),
+    Value<double?> disAmount = const Value.absent(),
     Value<double?> qty = const Value.absent(),
     Value<String?> status = const Value.absent(),
     bool? isUpload,
@@ -6193,6 +6337,8 @@ class TSLSalesDetailData extends DataClass
     batchNo: batchNo.present ? batchNo.value : this.batchNo,
     salesPrice: salesPrice.present ? salesPrice.value : this.salesPrice,
     maxPrice: maxPrice.present ? maxPrice.value : this.maxPrice,
+    discount: discount.present ? discount.value : this.discount,
+    disAmount: disAmount.present ? disAmount.value : this.disAmount,
     qty: qty.present ? qty.value : this.qty,
     status: status.present ? status.value : this.status,
     isUpload: isUpload ?? this.isUpload,
@@ -6209,12 +6355,16 @@ class TSLSalesDetailData extends DataClass
       slNo: data.slNo.present ? data.slNo.value : this.slNo,
       itemCode: data.itemCode.present ? data.itemCode.value : this.itemCode,
       storeCode: data.storeCode.present ? data.storeCode.value : this.storeCode,
-      description:
-          data.description.present ? data.description.value : this.description,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
       batchNo: data.batchNo.present ? data.batchNo.value : this.batchNo,
-      salesPrice:
-          data.salesPrice.present ? data.salesPrice.value : this.salesPrice,
+      salesPrice: data.salesPrice.present
+          ? data.salesPrice.value
+          : this.salesPrice,
       maxPrice: data.maxPrice.present ? data.maxPrice.value : this.maxPrice,
+      discount: data.discount.present ? data.discount.value : this.discount,
+      disAmount: data.disAmount.present ? data.disAmount.value : this.disAmount,
       qty: data.qty.present ? data.qty.value : this.qty,
       status: data.status.present ? data.status.value : this.status,
       isUpload: data.isUpload.present ? data.isUpload.value : this.isUpload,
@@ -6223,10 +6373,9 @@ class TSLSalesDetailData extends DataClass
       freeQty: data.freeQty.present ? data.freeQty.value : this.freeQty,
       freeItem: data.freeItem.present ? data.freeItem.value : this.freeItem,
       returnQty: data.returnQty.present ? data.returnQty.value : this.returnQty,
-      returnReason:
-          data.returnReason.present
-              ? data.returnReason.value
-              : this.returnReason,
+      returnReason: data.returnReason.present
+          ? data.returnReason.value
+          : this.returnReason,
     );
   }
 
@@ -6241,6 +6390,8 @@ class TSLSalesDetailData extends DataClass
           ..write('batchNo: $batchNo, ')
           ..write('salesPrice: $salesPrice, ')
           ..write('maxPrice: $maxPrice, ')
+          ..write('discount: $discount, ')
+          ..write('disAmount: $disAmount, ')
           ..write('qty: $qty, ')
           ..write('status: $status, ')
           ..write('isUpload: $isUpload, ')
@@ -6264,6 +6415,8 @@ class TSLSalesDetailData extends DataClass
     batchNo,
     salesPrice,
     maxPrice,
+    discount,
+    disAmount,
     qty,
     status,
     isUpload,
@@ -6286,6 +6439,8 @@ class TSLSalesDetailData extends DataClass
           other.batchNo == this.batchNo &&
           other.salesPrice == this.salesPrice &&
           other.maxPrice == this.maxPrice &&
+          other.discount == this.discount &&
+          other.disAmount == this.disAmount &&
           other.qty == this.qty &&
           other.status == this.status &&
           other.isUpload == this.isUpload &&
@@ -6306,6 +6461,8 @@ class TSLSalesDetailCompanion extends UpdateCompanion<TSLSalesDetailData> {
   final Value<String?> batchNo;
   final Value<double?> salesPrice;
   final Value<double?> maxPrice;
+  final Value<double?> discount;
+  final Value<double?> disAmount;
   final Value<double?> qty;
   final Value<String?> status;
   final Value<bool> isUpload;
@@ -6324,6 +6481,8 @@ class TSLSalesDetailCompanion extends UpdateCompanion<TSLSalesDetailData> {
     this.batchNo = const Value.absent(),
     this.salesPrice = const Value.absent(),
     this.maxPrice = const Value.absent(),
+    this.discount = const Value.absent(),
+    this.disAmount = const Value.absent(),
     this.qty = const Value.absent(),
     this.status = const Value.absent(),
     this.isUpload = const Value.absent(),
@@ -6343,6 +6502,8 @@ class TSLSalesDetailCompanion extends UpdateCompanion<TSLSalesDetailData> {
     this.batchNo = const Value.absent(),
     this.salesPrice = const Value.absent(),
     this.maxPrice = const Value.absent(),
+    this.discount = const Value.absent(),
+    this.disAmount = const Value.absent(),
     this.qty = const Value.absent(),
     this.status = const Value.absent(),
     this.isUpload = const Value.absent(),
@@ -6364,6 +6525,8 @@ class TSLSalesDetailCompanion extends UpdateCompanion<TSLSalesDetailData> {
     Expression<String>? batchNo,
     Expression<double>? salesPrice,
     Expression<double>? maxPrice,
+    Expression<double>? discount,
+    Expression<double>? disAmount,
     Expression<double>? qty,
     Expression<String>? status,
     Expression<bool>? isUpload,
@@ -6383,6 +6546,8 @@ class TSLSalesDetailCompanion extends UpdateCompanion<TSLSalesDetailData> {
       if (batchNo != null) 'batch_no': batchNo,
       if (salesPrice != null) 'sales_price': salesPrice,
       if (maxPrice != null) 'max_price': maxPrice,
+      if (discount != null) 'discount': discount,
+      if (disAmount != null) 'dis_amount': disAmount,
       if (qty != null) 'qty': qty,
       if (status != null) 'status': status,
       if (isUpload != null) 'is_upload': isUpload,
@@ -6404,6 +6569,8 @@ class TSLSalesDetailCompanion extends UpdateCompanion<TSLSalesDetailData> {
     Value<String?>? batchNo,
     Value<double?>? salesPrice,
     Value<double?>? maxPrice,
+    Value<double?>? discount,
+    Value<double?>? disAmount,
     Value<double?>? qty,
     Value<String?>? status,
     Value<bool>? isUpload,
@@ -6423,6 +6590,8 @@ class TSLSalesDetailCompanion extends UpdateCompanion<TSLSalesDetailData> {
       batchNo: batchNo ?? this.batchNo,
       salesPrice: salesPrice ?? this.salesPrice,
       maxPrice: maxPrice ?? this.maxPrice,
+      discount: discount ?? this.discount,
+      disAmount: disAmount ?? this.disAmount,
       qty: qty ?? this.qty,
       status: status ?? this.status,
       isUpload: isUpload ?? this.isUpload,
@@ -6461,6 +6630,12 @@ class TSLSalesDetailCompanion extends UpdateCompanion<TSLSalesDetailData> {
     }
     if (maxPrice.present) {
       map['max_price'] = Variable<double>(maxPrice.value);
+    }
+    if (discount.present) {
+      map['discount'] = Variable<double>(discount.value);
+    }
+    if (disAmount.present) {
+      map['dis_amount'] = Variable<double>(disAmount.value);
     }
     if (qty.present) {
       map['qty'] = Variable<double>(qty.value);
@@ -6503,6 +6678,8 @@ class TSLSalesDetailCompanion extends UpdateCompanion<TSLSalesDetailData> {
           ..write('batchNo: $batchNo, ')
           ..write('salesPrice: $salesPrice, ')
           ..write('maxPrice: $maxPrice, ')
+          ..write('discount: $discount, ')
+          ..write('disAmount: $disAmount, ')
           ..write('qty: $qty, ')
           ..write('status: $status, ')
           ..write('isUpload: $isUpload, ')
@@ -6873,26 +7050,22 @@ class $TSLSalesDetailTempTable extends TSLSalesDetailTemp
   TSLSalesDetailTempData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return TSLSalesDetailTempData(
-      indexNo:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.int,
-            data['${effectivePrefix}index_no'],
-          )!,
-      slNo:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}sl_no'],
-          )!,
-      itemCode:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}item_code'],
-          )!,
-      storeCode:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}store_code'],
-          )!,
+      indexNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}index_no'],
+      )!,
+      slNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sl_no'],
+      )!,
+      itemCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}item_code'],
+      )!,
+      storeCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}store_code'],
+      )!,
       description: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}description'],
@@ -6917,21 +7090,18 @@ class $TSLSalesDetailTempTable extends TSLSalesDetailTemp
         DriftSqlType.string,
         data['${effectivePrefix}status'],
       ),
-      isUpload:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.bool,
-            data['${effectivePrefix}is_upload'],
-          )!,
-      isReturn:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.bool,
-            data['${effectivePrefix}is_return'],
-          )!,
-      isFree:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.bool,
-            data['${effectivePrefix}is_free'],
-          )!,
+      isUpload: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_upload'],
+      )!,
+      isReturn: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_return'],
+      )!,
+      isFree: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_free'],
+      )!,
       freeQty: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}free_qty'],
@@ -7044,44 +7214,37 @@ class TSLSalesDetailTempData extends DataClass
       slNo: Value(slNo),
       itemCode: Value(itemCode),
       storeCode: Value(storeCode),
-      description:
-          description == null && nullToAbsent
-              ? const Value.absent()
-              : Value(description),
-      batchNo:
-          batchNo == null && nullToAbsent
-              ? const Value.absent()
-              : Value(batchNo),
-      salesPrice:
-          salesPrice == null && nullToAbsent
-              ? const Value.absent()
-              : Value(salesPrice),
-      maxPrice:
-          maxPrice == null && nullToAbsent
-              ? const Value.absent()
-              : Value(maxPrice),
+      description: description == null && nullToAbsent
+          ? const Value.absent()
+          : Value(description),
+      batchNo: batchNo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(batchNo),
+      salesPrice: salesPrice == null && nullToAbsent
+          ? const Value.absent()
+          : Value(salesPrice),
+      maxPrice: maxPrice == null && nullToAbsent
+          ? const Value.absent()
+          : Value(maxPrice),
       qty: qty == null && nullToAbsent ? const Value.absent() : Value(qty),
-      status:
-          status == null && nullToAbsent ? const Value.absent() : Value(status),
+      status: status == null && nullToAbsent
+          ? const Value.absent()
+          : Value(status),
       isUpload: Value(isUpload),
       isReturn: Value(isReturn),
       isFree: Value(isFree),
-      freeQty:
-          freeQty == null && nullToAbsent
-              ? const Value.absent()
-              : Value(freeQty),
-      freeItem:
-          freeItem == null && nullToAbsent
-              ? const Value.absent()
-              : Value(freeItem),
-      returnQty:
-          returnQty == null && nullToAbsent
-              ? const Value.absent()
-              : Value(returnQty),
-      returnReason:
-          returnReason == null && nullToAbsent
-              ? const Value.absent()
-              : Value(returnReason),
+      freeQty: freeQty == null && nullToAbsent
+          ? const Value.absent()
+          : Value(freeQty),
+      freeItem: freeItem == null && nullToAbsent
+          ? const Value.absent()
+          : Value(freeItem),
+      returnQty: returnQty == null && nullToAbsent
+          ? const Value.absent()
+          : Value(returnQty),
+      returnReason: returnReason == null && nullToAbsent
+          ? const Value.absent()
+          : Value(returnReason),
     );
   }
 
@@ -7177,11 +7340,13 @@ class TSLSalesDetailTempData extends DataClass
       slNo: data.slNo.present ? data.slNo.value : this.slNo,
       itemCode: data.itemCode.present ? data.itemCode.value : this.itemCode,
       storeCode: data.storeCode.present ? data.storeCode.value : this.storeCode,
-      description:
-          data.description.present ? data.description.value : this.description,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
       batchNo: data.batchNo.present ? data.batchNo.value : this.batchNo,
-      salesPrice:
-          data.salesPrice.present ? data.salesPrice.value : this.salesPrice,
+      salesPrice: data.salesPrice.present
+          ? data.salesPrice.value
+          : this.salesPrice,
       maxPrice: data.maxPrice.present ? data.maxPrice.value : this.maxPrice,
       qty: data.qty.present ? data.qty.value : this.qty,
       status: data.status.present ? data.status.value : this.status,
@@ -7191,10 +7356,9 @@ class TSLSalesDetailTempData extends DataClass
       freeQty: data.freeQty.present ? data.freeQty.value : this.freeQty,
       freeItem: data.freeItem.present ? data.freeItem.value : this.freeItem,
       returnQty: data.returnQty.present ? data.returnQty.value : this.returnQty,
-      returnReason:
-          data.returnReason.present
-              ? data.returnReason.value
-              : this.returnReason,
+      returnReason: data.returnReason.present
+          ? data.returnReason.value
+          : this.returnReason,
     );
   }
 
@@ -7610,21 +7774,18 @@ class $BankDetailsTable extends BankDetails
   BankDetail map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return BankDetail(
-      indexNo:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.int,
-            data['${effectivePrefix}index_no'],
-          )!,
-      code:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}code'],
-          )!,
-      name:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}name'],
-          )!,
+      indexNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}index_no'],
+      )!,
+      code: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}code'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
       branchCode: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}branch_code'],
@@ -7675,14 +7836,12 @@ class BankDetail extends DataClass implements Insertable<BankDetail> {
       indexNo: Value(indexNo),
       code: Value(code),
       name: Value(name),
-      branchCode:
-          branchCode == null && nullToAbsent
-              ? const Value.absent()
-              : Value(branchCode),
-      branchName:
-          branchName == null && nullToAbsent
-              ? const Value.absent()
-              : Value(branchName),
+      branchCode: branchCode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(branchCode),
+      branchName: branchName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(branchName),
     );
   }
 
@@ -7729,10 +7888,12 @@ class BankDetail extends DataClass implements Insertable<BankDetail> {
       indexNo: data.indexNo.present ? data.indexNo.value : this.indexNo,
       code: data.code.present ? data.code.value : this.code,
       name: data.name.present ? data.name.value : this.name,
-      branchCode:
-          data.branchCode.present ? data.branchCode.value : this.branchCode,
-      branchName:
-          data.branchName.present ? data.branchName.value : this.branchName,
+      branchCode: data.branchCode.present
+          ? data.branchCode.value
+          : this.branchCode,
+      branchName: data.branchName.present
+          ? data.branchName.value
+          : this.branchName,
     );
   }
 
@@ -8024,30 +8185,26 @@ class $UserLoginTable extends UserLogin
   UserLoginData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return UserLoginData(
-      indexNo:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.int,
-            data['${effectivePrefix}index_no'],
-          )!,
+      indexNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}index_no'],
+      )!,
       userId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}user_id'],
       ),
-      macAddress:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}mac_address'],
-          )!,
-      code:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}code'],
-          )!,
-      username:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}username'],
-          )!,
+      macAddress: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mac_address'],
+      )!,
+      code: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}code'],
+      )!,
+      username: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}username'],
+      )!,
       cluster: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}cluster'],
@@ -8113,19 +8270,21 @@ class UserLoginData extends DataClass implements Insertable<UserLoginData> {
   UserLoginCompanion toCompanion(bool nullToAbsent) {
     return UserLoginCompanion(
       indexNo: Value(indexNo),
-      userId:
-          userId == null && nullToAbsent ? const Value.absent() : Value(userId),
+      userId: userId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(userId),
       macAddress: Value(macAddress),
       code: Value(code),
       username: Value(username),
-      cluster:
-          cluster == null && nullToAbsent
-              ? const Value.absent()
-              : Value(cluster),
-      branch:
-          branch == null && nullToAbsent ? const Value.absent() : Value(branch),
-      status:
-          status == null && nullToAbsent ? const Value.absent() : Value(status),
+      cluster: cluster == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cluster),
+      branch: branch == null && nullToAbsent
+          ? const Value.absent()
+          : Value(branch),
+      status: status == null && nullToAbsent
+          ? const Value.absent()
+          : Value(status),
     );
   }
 
@@ -8183,8 +8342,9 @@ class UserLoginData extends DataClass implements Insertable<UserLoginData> {
     return UserLoginData(
       indexNo: data.indexNo.present ? data.indexNo.value : this.indexNo,
       userId: data.userId.present ? data.userId.value : this.userId,
-      macAddress:
-          data.macAddress.present ? data.macAddress.value : this.macAddress,
+      macAddress: data.macAddress.present
+          ? data.macAddress.value
+          : this.macAddress,
       code: data.code.present ? data.code.value : this.code,
       username: data.username.present ? data.username.value : this.username,
       cluster: data.cluster.present ? data.cluster.value : this.cluster,
@@ -8597,61 +8757,50 @@ class $ChequeDetailsTable extends ChequeDetails
   ChequeDetail map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return ChequeDetail(
-      indexNo:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.int,
-            data['${effectivePrefix}index_no'],
-          )!,
-      slNo:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}sl_no'],
-          )!,
-      customerCode:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}customer_code'],
-          )!,
-      bank:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}bank'],
-          )!,
-      branch:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}branch'],
-          )!,
-      accNo:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}acc_no'],
-          )!,
-      chqNo:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}chq_no'],
-          )!,
-      chqDate:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}chq_date'],
-          )!,
-      amount:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.double,
-            data['${effectivePrefix}amount'],
-          )!,
-      type:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}type'],
-          )!,
-      isUpload:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.bool,
-            data['${effectivePrefix}is_upload'],
-          )!,
+      indexNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}index_no'],
+      )!,
+      slNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sl_no'],
+      )!,
+      customerCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}customer_code'],
+      )!,
+      bank: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}bank'],
+      )!,
+      branch: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}branch'],
+      )!,
+      accNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}acc_no'],
+      )!,
+      chqNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}chq_no'],
+      )!,
+      chqDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}chq_date'],
+      )!,
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}amount'],
+      )!,
+      type: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}type'],
+      )!,
+      isUpload: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_upload'],
+      )!,
     );
   }
 
@@ -8785,10 +8934,9 @@ class ChequeDetail extends DataClass implements Insertable<ChequeDetail> {
     return ChequeDetail(
       indexNo: data.indexNo.present ? data.indexNo.value : this.indexNo,
       slNo: data.slNo.present ? data.slNo.value : this.slNo,
-      customerCode:
-          data.customerCode.present
-              ? data.customerCode.value
-              : this.customerCode,
+      customerCode: data.customerCode.present
+          ? data.customerCode.value
+          : this.customerCode,
       bank: data.bank.present ? data.bank.value : this.bank,
       branch: data.branch.present ? data.branch.value : this.branch,
       accNo: data.accNo.present ? data.accNo.value : this.accNo,
@@ -9343,16 +9491,14 @@ class $ArrearsListTable extends ArrearsList
   ArrearsListData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return ArrearsListData(
-      indexNo:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.int,
-            data['${effectivePrefix}index_no'],
-          )!,
-      mobRef:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}mob_ref'],
-          )!,
+      indexNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}index_no'],
+      )!,
+      mobRef: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mob_ref'],
+      )!,
       nno: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}nno'],
@@ -9517,48 +9663,41 @@ class ArrearsListData extends DataClass implements Insertable<ArrearsListData> {
       indexNo: Value(indexNo),
       mobRef: Value(mobRef),
       nno: nno == null && nullToAbsent ? const Value.absent() : Value(nno),
-      agrNo:
-          agrNo == null && nullToAbsent ? const Value.absent() : Value(agrNo),
-      customerId:
-          customerId == null && nullToAbsent
-              ? const Value.absent()
-              : Value(customerId),
-      customerName:
-          customerName == null && nullToAbsent
-              ? const Value.absent()
-              : Value(customerName),
-      address:
-          address == null && nullToAbsent
-              ? const Value.absent()
-              : Value(address),
+      agrNo: agrNo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(agrNo),
+      customerId: customerId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(customerId),
+      customerName: customerName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(customerName),
+      address: address == null && nullToAbsent
+          ? const Value.absent()
+          : Value(address),
       nic: nic == null && nullToAbsent ? const Value.absent() : Value(nic),
       tp: tp == null && nullToAbsent ? const Value.absent() : Value(tp),
-      totPaid:
-          totPaid == null && nullToAbsent
-              ? const Value.absent()
-              : Value(totPaid),
-      totBal:
-          totBal == null && nullToAbsent ? const Value.absent() : Value(totBal),
-      balance:
-          balance == null && nullToAbsent
-              ? const Value.absent()
-              : Value(balance),
-      storeId:
-          storeId == null && nullToAbsent
-              ? const Value.absent()
-              : Value(storeId),
-      installment:
-          installment == null && nullToAbsent
-              ? const Value.absent()
-              : Value(installment),
-      otherChargers:
-          otherChargers == null && nullToAbsent
-              ? const Value.absent()
-              : Value(otherChargers),
-      penalty:
-          penalty == null && nullToAbsent
-              ? const Value.absent()
-              : Value(penalty),
+      totPaid: totPaid == null && nullToAbsent
+          ? const Value.absent()
+          : Value(totPaid),
+      totBal: totBal == null && nullToAbsent
+          ? const Value.absent()
+          : Value(totBal),
+      balance: balance == null && nullToAbsent
+          ? const Value.absent()
+          : Value(balance),
+      storeId: storeId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(storeId),
+      installment: installment == null && nullToAbsent
+          ? const Value.absent()
+          : Value(installment),
+      otherChargers: otherChargers == null && nullToAbsent
+          ? const Value.absent()
+          : Value(otherChargers),
+      penalty: penalty == null && nullToAbsent
+          ? const Value.absent()
+          : Value(penalty),
       root: root == null && nullToAbsent ? const Value.absent() : Value(root),
     );
   }
@@ -9645,8 +9784,9 @@ class ArrearsListData extends DataClass implements Insertable<ArrearsListData> {
     balance: balance.present ? balance.value : this.balance,
     storeId: storeId.present ? storeId.value : this.storeId,
     installment: installment.present ? installment.value : this.installment,
-    otherChargers:
-        otherChargers.present ? otherChargers.value : this.otherChargers,
+    otherChargers: otherChargers.present
+        ? otherChargers.value
+        : this.otherChargers,
     penalty: penalty.present ? penalty.value : this.penalty,
     root: root.present ? root.value : this.root,
   );
@@ -9656,12 +9796,12 @@ class ArrearsListData extends DataClass implements Insertable<ArrearsListData> {
       mobRef: data.mobRef.present ? data.mobRef.value : this.mobRef,
       nno: data.nno.present ? data.nno.value : this.nno,
       agrNo: data.agrNo.present ? data.agrNo.value : this.agrNo,
-      customerId:
-          data.customerId.present ? data.customerId.value : this.customerId,
-      customerName:
-          data.customerName.present
-              ? data.customerName.value
-              : this.customerName,
+      customerId: data.customerId.present
+          ? data.customerId.value
+          : this.customerId,
+      customerName: data.customerName.present
+          ? data.customerName.value
+          : this.customerName,
       address: data.address.present ? data.address.value : this.address,
       nic: data.nic.present ? data.nic.value : this.nic,
       tp: data.tp.present ? data.tp.value : this.tp,
@@ -9669,12 +9809,12 @@ class ArrearsListData extends DataClass implements Insertable<ArrearsListData> {
       totBal: data.totBal.present ? data.totBal.value : this.totBal,
       balance: data.balance.present ? data.balance.value : this.balance,
       storeId: data.storeId.present ? data.storeId.value : this.storeId,
-      installment:
-          data.installment.present ? data.installment.value : this.installment,
-      otherChargers:
-          data.otherChargers.present
-              ? data.otherChargers.value
-              : this.otherChargers,
+      installment: data.installment.present
+          ? data.installment.value
+          : this.installment,
+      otherChargers: data.otherChargers.present
+          ? data.otherChargers.value
+          : this.otherChargers,
       penalty: data.penalty.present ? data.penalty.value : this.penalty,
       root: data.root.present ? data.root.value : this.root,
     );
@@ -10051,21 +10191,18 @@ class $ArrearsListItemTable extends ArrearsListItem
   ArrearsListItemData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return ArrearsListItemData(
-      indexNo:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.int,
-            data['${effectivePrefix}index_no'],
-          )!,
-      mobRef:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}mob_ref'],
-          )!,
-      itemName:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}item_name'],
-          )!,
+      indexNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}index_no'],
+      )!,
+      mobRef: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mob_ref'],
+      )!,
+      itemName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}item_name'],
+      )!,
     );
   }
 
@@ -10547,11 +10684,10 @@ class $ReceiptTable extends Receipt with TableInfo<$ReceiptTable, ReceiptData> {
   ReceiptData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return ReceiptData(
-      receiptNo:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.int,
-            data['${effectivePrefix}receipt_no'],
-          )!,
+      receiptNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}receipt_no'],
+      )!,
       date: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}date'],
@@ -10608,11 +10744,10 @@ class $ReceiptTable extends Receipt with TableInfo<$ReceiptTable, ReceiptData> {
         DriftSqlType.string,
         data['${effectivePrefix}status'],
       ),
-      isUpload:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.bool,
-            data['${effectivePrefix}is_upload'],
-          )!,
+      isUpload: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_upload'],
+      )!,
     );
   }
 
@@ -10713,46 +10848,39 @@ class ReceiptData extends DataClass implements Insertable<ReceiptData> {
       date: date == null && nullToAbsent ? const Value.absent() : Value(date),
       nno: nno == null && nullToAbsent ? const Value.absent() : Value(nno),
       time: time == null && nullToAbsent ? const Value.absent() : Value(time),
-      sesCode:
-          sesCode == null && nullToAbsent
-              ? const Value.absent()
-              : Value(sesCode),
-      agreementNo:
-          agreementNo == null && nullToAbsent
-              ? const Value.absent()
-              : Value(agreementNo),
-      customerId:
-          customerId == null && nullToAbsent
-              ? const Value.absent()
-              : Value(customerId),
-      amount:
-          amount == null && nullToAbsent ? const Value.absent() : Value(amount),
-      paidAmount:
-          paidAmount == null && nullToAbsent
-              ? const Value.absent()
-              : Value(paidAmount),
-      payType:
-          payType == null && nullToAbsent
-              ? const Value.absent()
-              : Value(payType),
-      chequeAmount:
-          chequeAmount == null && nullToAbsent
-              ? const Value.absent()
-              : Value(chequeAmount),
-      cashAmount:
-          cashAmount == null && nullToAbsent
-              ? const Value.absent()
-              : Value(cashAmount),
-      latitude:
-          latitude == null && nullToAbsent
-              ? const Value.absent()
-              : Value(latitude),
-      longitude:
-          longitude == null && nullToAbsent
-              ? const Value.absent()
-              : Value(longitude),
-      status:
-          status == null && nullToAbsent ? const Value.absent() : Value(status),
+      sesCode: sesCode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sesCode),
+      agreementNo: agreementNo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(agreementNo),
+      customerId: customerId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(customerId),
+      amount: amount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(amount),
+      paidAmount: paidAmount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(paidAmount),
+      payType: payType == null && nullToAbsent
+          ? const Value.absent()
+          : Value(payType),
+      chequeAmount: chequeAmount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(chequeAmount),
+      cashAmount: cashAmount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cashAmount),
+      latitude: latitude == null && nullToAbsent
+          ? const Value.absent()
+          : Value(latitude),
+      longitude: longitude == null && nullToAbsent
+          ? const Value.absent()
+          : Value(longitude),
+      status: status == null && nullToAbsent
+          ? const Value.absent()
+          : Value(status),
       isUpload: Value(isUpload),
     );
   }
@@ -10846,20 +10974,23 @@ class ReceiptData extends DataClass implements Insertable<ReceiptData> {
       nno: data.nno.present ? data.nno.value : this.nno,
       time: data.time.present ? data.time.value : this.time,
       sesCode: data.sesCode.present ? data.sesCode.value : this.sesCode,
-      agreementNo:
-          data.agreementNo.present ? data.agreementNo.value : this.agreementNo,
-      customerId:
-          data.customerId.present ? data.customerId.value : this.customerId,
+      agreementNo: data.agreementNo.present
+          ? data.agreementNo.value
+          : this.agreementNo,
+      customerId: data.customerId.present
+          ? data.customerId.value
+          : this.customerId,
       amount: data.amount.present ? data.amount.value : this.amount,
-      paidAmount:
-          data.paidAmount.present ? data.paidAmount.value : this.paidAmount,
+      paidAmount: data.paidAmount.present
+          ? data.paidAmount.value
+          : this.paidAmount,
       payType: data.payType.present ? data.payType.value : this.payType,
-      chequeAmount:
-          data.chequeAmount.present
-              ? data.chequeAmount.value
-              : this.chequeAmount,
-      cashAmount:
-          data.cashAmount.present ? data.cashAmount.value : this.cashAmount,
+      chequeAmount: data.chequeAmount.present
+          ? data.chequeAmount.value
+          : this.chequeAmount,
+      cashAmount: data.cashAmount.present
+          ? data.cashAmount.value
+          : this.cashAmount,
       latitude: data.latitude.present ? data.latitude.value : this.latitude,
       longitude: data.longitude.present ? data.longitude.value : this.longitude,
       status: data.status.present ? data.status.value : this.status,
@@ -11469,11 +11600,10 @@ class $ReceiptHistoryTable extends ReceiptHistory
   ReceiptHistoryData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return ReceiptHistoryData(
-      indexNo:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.int,
-            data['${effectivePrefix}index_no'],
-          )!,
+      indexNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}index_no'],
+      )!,
       receiptNo: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}receipt_no'],
@@ -11643,55 +11773,48 @@ class ReceiptHistoryData extends DataClass
   ReceiptHistoryCompanion toCompanion(bool nullToAbsent) {
     return ReceiptHistoryCompanion(
       indexNo: Value(indexNo),
-      receiptNo:
-          receiptNo == null && nullToAbsent
-              ? const Value.absent()
-              : Value(receiptNo),
+      receiptNo: receiptNo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(receiptNo),
       date: date == null && nullToAbsent ? const Value.absent() : Value(date),
       time: time == null && nullToAbsent ? const Value.absent() : Value(time),
-      sesCode:
-          sesCode == null && nullToAbsent
-              ? const Value.absent()
-              : Value(sesCode),
-      agreementNo:
-          agreementNo == null && nullToAbsent
-              ? const Value.absent()
-              : Value(agreementNo),
-      amount:
-          amount == null && nullToAbsent ? const Value.absent() : Value(amount),
-      paidAmount:
-          paidAmount == null && nullToAbsent
-              ? const Value.absent()
-              : Value(paidAmount),
-      payType:
-          payType == null && nullToAbsent
-              ? const Value.absent()
-              : Value(payType),
-      chequeNo:
-          chequeNo == null && nullToAbsent
-              ? const Value.absent()
-              : Value(chequeNo),
-      chequeDate:
-          chequeDate == null && nullToAbsent
-              ? const Value.absent()
-              : Value(chequeDate),
+      sesCode: sesCode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sesCode),
+      agreementNo: agreementNo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(agreementNo),
+      amount: amount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(amount),
+      paidAmount: paidAmount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(paidAmount),
+      payType: payType == null && nullToAbsent
+          ? const Value.absent()
+          : Value(payType),
+      chequeNo: chequeNo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(chequeNo),
+      chequeDate: chequeDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(chequeDate),
       bank: bank == null && nullToAbsent ? const Value.absent() : Value(bank),
-      branch:
-          branch == null && nullToAbsent ? const Value.absent() : Value(branch),
-      accountNo:
-          accountNo == null && nullToAbsent
-              ? const Value.absent()
-              : Value(accountNo),
-      latitude:
-          latitude == null && nullToAbsent
-              ? const Value.absent()
-              : Value(latitude),
-      longitude:
-          longitude == null && nullToAbsent
-              ? const Value.absent()
-              : Value(longitude),
-      status:
-          status == null && nullToAbsent ? const Value.absent() : Value(status),
+      branch: branch == null && nullToAbsent
+          ? const Value.absent()
+          : Value(branch),
+      accountNo: accountNo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accountNo),
+      latitude: latitude == null && nullToAbsent
+          ? const Value.absent()
+          : Value(latitude),
+      longitude: longitude == null && nullToAbsent
+          ? const Value.absent()
+          : Value(longitude),
+      status: status == null && nullToAbsent
+          ? const Value.absent()
+          : Value(status),
     );
   }
 
@@ -11788,15 +11911,18 @@ class ReceiptHistoryData extends DataClass
       date: data.date.present ? data.date.value : this.date,
       time: data.time.present ? data.time.value : this.time,
       sesCode: data.sesCode.present ? data.sesCode.value : this.sesCode,
-      agreementNo:
-          data.agreementNo.present ? data.agreementNo.value : this.agreementNo,
+      agreementNo: data.agreementNo.present
+          ? data.agreementNo.value
+          : this.agreementNo,
       amount: data.amount.present ? data.amount.value : this.amount,
-      paidAmount:
-          data.paidAmount.present ? data.paidAmount.value : this.paidAmount,
+      paidAmount: data.paidAmount.present
+          ? data.paidAmount.value
+          : this.paidAmount,
       payType: data.payType.present ? data.payType.value : this.payType,
       chequeNo: data.chequeNo.present ? data.chequeNo.value : this.chequeNo,
-      chequeDate:
-          data.chequeDate.present ? data.chequeDate.value : this.chequeDate,
+      chequeDate: data.chequeDate.present
+          ? data.chequeDate.value
+          : this.chequeDate,
       bank: data.bank.present ? data.bank.value : this.bank,
       branch: data.branch.present ? data.branch.value : this.branch,
       accountNo: data.accountNo.present ? data.accountNo.value : this.accountNo,
@@ -12317,31 +12443,26 @@ class $CustomerVisitTableTable extends CustomerVisitTable
   CustomerVisitTableData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return CustomerVisitTableData(
-      id:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.int,
-            data['${effectivePrefix}id'],
-          )!,
-      customerCode:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}customer_code'],
-          )!,
-      customerName:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}customer_name'],
-          )!,
-      visitDate:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}visit_date'],
-          )!,
-      visitTime:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}visit_time'],
-          )!,
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      customerCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}customer_code'],
+      )!,
+      customerName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}customer_name'],
+      )!,
+      visitDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}visit_date'],
+      )!,
+      visitTime: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}visit_time'],
+      )!,
       reason: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}reason'],
@@ -12358,11 +12479,10 @@ class $CustomerVisitTableTable extends CustomerVisitTable
         DriftSqlType.string,
         data['${effectivePrefix}longitude'],
       ),
-      synced:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.bool,
-            data['${effectivePrefix}synced'],
-          )!,
+      synced: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}synced'],
+      )!,
     );
   }
 
@@ -12427,20 +12547,18 @@ class CustomerVisitTableData extends DataClass
       customerName: Value(customerName),
       visitDate: Value(visitDate),
       visitTime: Value(visitTime),
-      reason:
-          reason == null && nullToAbsent ? const Value.absent() : Value(reason),
-      otherReason:
-          otherReason == null && nullToAbsent
-              ? const Value.absent()
-              : Value(otherReason),
-      latitude:
-          latitude == null && nullToAbsent
-              ? const Value.absent()
-              : Value(latitude),
-      longitude:
-          longitude == null && nullToAbsent
-              ? const Value.absent()
-              : Value(longitude),
+      reason: reason == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reason),
+      otherReason: otherReason == null && nullToAbsent
+          ? const Value.absent()
+          : Value(otherReason),
+      latitude: latitude == null && nullToAbsent
+          ? const Value.absent()
+          : Value(latitude),
+      longitude: longitude == null && nullToAbsent
+          ? const Value.absent()
+          : Value(longitude),
       synced: Value(synced),
     );
   }
@@ -12506,19 +12624,18 @@ class CustomerVisitTableData extends DataClass
   CustomerVisitTableData copyWithCompanion(CustomerVisitTableCompanion data) {
     return CustomerVisitTableData(
       id: data.id.present ? data.id.value : this.id,
-      customerCode:
-          data.customerCode.present
-              ? data.customerCode.value
-              : this.customerCode,
-      customerName:
-          data.customerName.present
-              ? data.customerName.value
-              : this.customerName,
+      customerCode: data.customerCode.present
+          ? data.customerCode.value
+          : this.customerCode,
+      customerName: data.customerName.present
+          ? data.customerName.value
+          : this.customerName,
       visitDate: data.visitDate.present ? data.visitDate.value : this.visitDate,
       visitTime: data.visitTime.present ? data.visitTime.value : this.visitTime,
       reason: data.reason.present ? data.reason.value : this.reason,
-      otherReason:
-          data.otherReason.present ? data.otherReason.value : this.otherReason,
+      otherReason: data.otherReason.present
+          ? data.otherReason.value
+          : this.otherReason,
       latitude: data.latitude.present ? data.latitude.value : this.latitude,
       longitude: data.longitude.present ? data.longitude.value : this.longitude,
       synced: data.synced.present ? data.synced.value : this.synced,
@@ -12947,31 +13064,26 @@ class $LocationDataTableTable extends LocationDataTable
   LocationDataTableData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return LocationDataTableData(
-      id:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.int,
-            data['${effectivePrefix}id'],
-          )!,
-      latitude:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.double,
-            data['${effectivePrefix}latitude'],
-          )!,
-      longitude:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.double,
-            data['${effectivePrefix}longitude'],
-          )!,
-      accuracy:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.double,
-            data['${effectivePrefix}accuracy'],
-          )!,
-      timestamp:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}timestamp'],
-          )!,
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      latitude: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}latitude'],
+      )!,
+      longitude: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}longitude'],
+      )!,
+      accuracy: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}accuracy'],
+      )!,
+      timestamp: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}timestamp'],
+      )!,
       branch: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}branch'],
@@ -12992,11 +13104,10 @@ class $LocationDataTableTable extends LocationDataTable
         DriftSqlType.string,
         data['${effectivePrefix}user_id'],
       ),
-      synced:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.bool,
-            data['${effectivePrefix}synced'],
-          )!,
+      synced: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}synced'],
+      )!,
     );
   }
 
@@ -13066,20 +13177,21 @@ class LocationDataTableData extends DataClass
       longitude: Value(longitude),
       accuracy: Value(accuracy),
       timestamp: Value(timestamp),
-      branch:
-          branch == null && nullToAbsent ? const Value.absent() : Value(branch),
-      cluster:
-          cluster == null && nullToAbsent
-              ? const Value.absent()
-              : Value(cluster),
-      route:
-          route == null && nullToAbsent ? const Value.absent() : Value(route),
-      username:
-          username == null && nullToAbsent
-              ? const Value.absent()
-              : Value(username),
-      userId:
-          userId == null && nullToAbsent ? const Value.absent() : Value(userId),
+      branch: branch == null && nullToAbsent
+          ? const Value.absent()
+          : Value(branch),
+      cluster: cluster == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cluster),
+      route: route == null && nullToAbsent
+          ? const Value.absent()
+          : Value(route),
+      username: username == null && nullToAbsent
+          ? const Value.absent()
+          : Value(username),
+      userId: userId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(userId),
       synced: Value(synced),
     );
   }
@@ -13641,46 +13753,38 @@ class $TReturnSumTable extends TReturnSum
   TReturnSumData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return TReturnSumData(
-      indexNo:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.int,
-            data['${effectivePrefix}index_no'],
-          )!,
-      returnNo:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}return_no'],
-          )!,
-      returnDate:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}return_date'],
-          )!,
-      totAmount:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.double,
-            data['${effectivePrefix}tot_amount'],
-          )!,
-      customerCode:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}customer_code'],
-          )!,
-      status:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}status'],
-          )!,
-      isUpload:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.bool,
-            data['${effectivePrefix}is_upload'],
-          )!,
-      operator:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}operator'],
-          )!,
+      indexNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}index_no'],
+      )!,
+      returnNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}return_no'],
+      )!,
+      returnDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}return_date'],
+      )!,
+      totAmount: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}tot_amount'],
+      )!,
+      customerCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}customer_code'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      isUpload: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_upload'],
+      )!,
+      operator: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}operator'],
+      )!,
       cl: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}cl'],
@@ -13780,18 +13884,15 @@ class TReturnSumData extends DataClass implements Insertable<TReturnSumData> {
       operator: Value(operator),
       cl: cl == null && nullToAbsent ? const Value.absent() : Value(cl),
       bc: bc == null && nullToAbsent ? const Value.absent() : Value(bc),
-      latitude:
-          latitude == null && nullToAbsent
-              ? const Value.absent()
-              : Value(latitude),
-      longitude:
-          longitude == null && nullToAbsent
-              ? const Value.absent()
-              : Value(longitude),
-      storeCode:
-          storeCode == null && nullToAbsent
-              ? const Value.absent()
-              : Value(storeCode),
+      latitude: latitude == null && nullToAbsent
+          ? const Value.absent()
+          : Value(latitude),
+      longitude: longitude == null && nullToAbsent
+          ? const Value.absent()
+          : Value(longitude),
+      storeCode: storeCode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(storeCode),
     );
   }
 
@@ -13869,13 +13970,13 @@ class TReturnSumData extends DataClass implements Insertable<TReturnSumData> {
     return TReturnSumData(
       indexNo: data.indexNo.present ? data.indexNo.value : this.indexNo,
       returnNo: data.returnNo.present ? data.returnNo.value : this.returnNo,
-      returnDate:
-          data.returnDate.present ? data.returnDate.value : this.returnDate,
+      returnDate: data.returnDate.present
+          ? data.returnDate.value
+          : this.returnDate,
       totAmount: data.totAmount.present ? data.totAmount.value : this.totAmount,
-      customerCode:
-          data.customerCode.present
-              ? data.customerCode.value
-              : this.customerCode,
+      customerCode: data.customerCode.present
+          ? data.customerCode.value
+          : this.customerCode,
       status: data.status.present ? data.status.value : this.status,
       isUpload: data.isUpload.present ? data.isUpload.value : this.isUpload,
       operator: data.operator.present ? data.operator.value : this.operator,
@@ -14344,21 +14445,18 @@ class $TReturnDetailTable extends TReturnDetail
   TReturnDetailData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return TReturnDetailData(
-      indexNo:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.int,
-            data['${effectivePrefix}index_no'],
-          )!,
-      returnNo:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}return_no'],
-          )!,
-      itemCode:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}item_code'],
-          )!,
+      indexNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}index_no'],
+      )!,
+      returnNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}return_no'],
+      )!,
+      itemCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}item_code'],
+      )!,
       storeCode: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}store_code'],
@@ -14379,11 +14477,10 @@ class $TReturnDetailTable extends TReturnDetail
         DriftSqlType.string,
         data['${effectivePrefix}status'],
       ),
-      isUpload:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.bool,
-            data['${effectivePrefix}is_upload'],
-          )!,
+      isUpload: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_upload'],
+      )!,
       returnReason: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}return_reason'],
@@ -14454,26 +14551,23 @@ class TReturnDetailData extends DataClass
       indexNo: Value(indexNo),
       returnNo: Value(returnNo),
       itemCode: Value(itemCode),
-      storeCode:
-          storeCode == null && nullToAbsent
-              ? const Value.absent()
-              : Value(storeCode),
-      description:
-          description == null && nullToAbsent
-              ? const Value.absent()
-              : Value(description),
-      salesPrice:
-          salesPrice == null && nullToAbsent
-              ? const Value.absent()
-              : Value(salesPrice),
+      storeCode: storeCode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(storeCode),
+      description: description == null && nullToAbsent
+          ? const Value.absent()
+          : Value(description),
+      salesPrice: salesPrice == null && nullToAbsent
+          ? const Value.absent()
+          : Value(salesPrice),
       qty: qty == null && nullToAbsent ? const Value.absent() : Value(qty),
-      status:
-          status == null && nullToAbsent ? const Value.absent() : Value(status),
+      status: status == null && nullToAbsent
+          ? const Value.absent()
+          : Value(status),
       isUpload: Value(isUpload),
-      returnReason:
-          returnReason == null && nullToAbsent
-              ? const Value.absent()
-              : Value(returnReason),
+      returnReason: returnReason == null && nullToAbsent
+          ? const Value.absent()
+          : Value(returnReason),
     );
   }
 
@@ -14541,17 +14635,18 @@ class TReturnDetailData extends DataClass
       returnNo: data.returnNo.present ? data.returnNo.value : this.returnNo,
       itemCode: data.itemCode.present ? data.itemCode.value : this.itemCode,
       storeCode: data.storeCode.present ? data.storeCode.value : this.storeCode,
-      description:
-          data.description.present ? data.description.value : this.description,
-      salesPrice:
-          data.salesPrice.present ? data.salesPrice.value : this.salesPrice,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
+      salesPrice: data.salesPrice.present
+          ? data.salesPrice.value
+          : this.salesPrice,
       qty: data.qty.present ? data.qty.value : this.qty,
       status: data.status.present ? data.status.value : this.status,
       isUpload: data.isUpload.present ? data.isUpload.value : this.isUpload,
-      returnReason:
-          data.returnReason.present
-              ? data.returnReason.value
-              : this.returnReason,
+      returnReason: data.returnReason.present
+          ? data.returnReason.value
+          : this.returnReason,
     );
   }
 
@@ -14821,21 +14916,18 @@ class $CompanyTable extends Company with TableInfo<$CompanyTable, CompanyData> {
   CompanyData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return CompanyData(
-      id:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.int,
-            data['${effectivePrefix}id'],
-          )!,
-      code:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}code'],
-          )!,
-      name:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}name'],
-          )!,
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      code: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}code'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
     );
   }
 
@@ -15067,21 +15159,18 @@ class $ReturnReasonTableTable extends ReturnReasonTable
   ReturnReasonTableData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return ReturnReasonTableData(
-      id:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.int,
-            data['${effectivePrefix}id'],
-          )!,
-      code:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}code'],
-          )!,
-      description:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.string,
-            data['${effectivePrefix}description'],
-          )!,
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      code: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}code'],
+      )!,
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      )!,
     );
   }
 
@@ -15152,8 +15241,9 @@ class ReturnReasonTableData extends DataClass
     return ReturnReasonTableData(
       id: data.id.present ? data.id.value : this.id,
       code: data.code.present ? data.code.value : this.code,
-      description:
-          data.description.present ? data.description.value : this.description,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
     );
   }
 
@@ -15244,6 +15334,313 @@ class ReturnReasonTableCompanion
   }
 }
 
+class $MainCategoryTableTable extends MainCategoryTable
+    with TableInfo<$MainCategoryTableTable, MainCategoryTableData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MainCategoryTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _codeMeta = const VerificationMeta('code');
+  @override
+  late final GeneratedColumn<String> code = GeneratedColumn<String>(
+    'code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _descriptionMeta = const VerificationMeta(
+    'description',
+  );
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+    'description',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _departmentIdMeta = const VerificationMeta(
+    'departmentId',
+  );
+  @override
+  late final GeneratedColumn<int> departmentId = GeneratedColumn<int>(
+    'department_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, code, description, departmentId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'm_main_category';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MainCategoryTableData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('code')) {
+      context.handle(
+        _codeMeta,
+        code.isAcceptableOrUnknown(data['code']!, _codeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_codeMeta);
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_descriptionMeta);
+    }
+    if (data.containsKey('department_id')) {
+      context.handle(
+        _departmentIdMeta,
+        departmentId.isAcceptableOrUnknown(
+          data['department_id']!,
+          _departmentIdMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  MainCategoryTableData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MainCategoryTableData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      code: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}code'],
+      )!,
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      )!,
+      departmentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}department_id'],
+      ),
+    );
+  }
+
+  @override
+  $MainCategoryTableTable createAlias(String alias) {
+    return $MainCategoryTableTable(attachedDatabase, alias);
+  }
+}
+
+class MainCategoryTableData extends DataClass
+    implements Insertable<MainCategoryTableData> {
+  final int id;
+  final String code;
+  final String description;
+  final int? departmentId;
+  const MainCategoryTableData({
+    required this.id,
+    required this.code,
+    required this.description,
+    this.departmentId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['code'] = Variable<String>(code);
+    map['description'] = Variable<String>(description);
+    if (!nullToAbsent || departmentId != null) {
+      map['department_id'] = Variable<int>(departmentId);
+    }
+    return map;
+  }
+
+  MainCategoryTableCompanion toCompanion(bool nullToAbsent) {
+    return MainCategoryTableCompanion(
+      id: Value(id),
+      code: Value(code),
+      description: Value(description),
+      departmentId: departmentId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(departmentId),
+    );
+  }
+
+  factory MainCategoryTableData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MainCategoryTableData(
+      id: serializer.fromJson<int>(json['id']),
+      code: serializer.fromJson<String>(json['code']),
+      description: serializer.fromJson<String>(json['description']),
+      departmentId: serializer.fromJson<int?>(json['departmentId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'code': serializer.toJson<String>(code),
+      'description': serializer.toJson<String>(description),
+      'departmentId': serializer.toJson<int?>(departmentId),
+    };
+  }
+
+  MainCategoryTableData copyWith({
+    int? id,
+    String? code,
+    String? description,
+    Value<int?> departmentId = const Value.absent(),
+  }) => MainCategoryTableData(
+    id: id ?? this.id,
+    code: code ?? this.code,
+    description: description ?? this.description,
+    departmentId: departmentId.present ? departmentId.value : this.departmentId,
+  );
+  MainCategoryTableData copyWithCompanion(MainCategoryTableCompanion data) {
+    return MainCategoryTableData(
+      id: data.id.present ? data.id.value : this.id,
+      code: data.code.present ? data.code.value : this.code,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
+      departmentId: data.departmentId.present
+          ? data.departmentId.value
+          : this.departmentId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MainCategoryTableData(')
+          ..write('id: $id, ')
+          ..write('code: $code, ')
+          ..write('description: $description, ')
+          ..write('departmentId: $departmentId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, code, description, departmentId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MainCategoryTableData &&
+          other.id == this.id &&
+          other.code == this.code &&
+          other.description == this.description &&
+          other.departmentId == this.departmentId);
+}
+
+class MainCategoryTableCompanion
+    extends UpdateCompanion<MainCategoryTableData> {
+  final Value<int> id;
+  final Value<String> code;
+  final Value<String> description;
+  final Value<int?> departmentId;
+  const MainCategoryTableCompanion({
+    this.id = const Value.absent(),
+    this.code = const Value.absent(),
+    this.description = const Value.absent(),
+    this.departmentId = const Value.absent(),
+  });
+  MainCategoryTableCompanion.insert({
+    this.id = const Value.absent(),
+    required String code,
+    required String description,
+    this.departmentId = const Value.absent(),
+  }) : code = Value(code),
+       description = Value(description);
+  static Insertable<MainCategoryTableData> custom({
+    Expression<int>? id,
+    Expression<String>? code,
+    Expression<String>? description,
+    Expression<int>? departmentId,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (code != null) 'code': code,
+      if (description != null) 'description': description,
+      if (departmentId != null) 'department_id': departmentId,
+    });
+  }
+
+  MainCategoryTableCompanion copyWith({
+    Value<int>? id,
+    Value<String>? code,
+    Value<String>? description,
+    Value<int?>? departmentId,
+  }) {
+    return MainCategoryTableCompanion(
+      id: id ?? this.id,
+      code: code ?? this.code,
+      description: description ?? this.description,
+      departmentId: departmentId ?? this.departmentId,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (code.present) {
+      map['code'] = Variable<String>(code.value);
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (departmentId.present) {
+      map['department_id'] = Variable<int>(departmentId.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MainCategoryTableCompanion(')
+          ..write('id: $id, ')
+          ..write('code: $code, ')
+          ..write('description: $description, ')
+          ..write('departmentId: $departmentId')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -15278,6 +15675,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $CompanyTable company = $CompanyTable(this);
   late final $ReturnReasonTableTable returnReasonTable =
       $ReturnReasonTableTable(this);
+  late final $MainCategoryTableTable mainCategoryTable =
+      $MainCategoryTableTable(this);
   late final CompanyDao companyDao = CompanyDao(this as AppDatabase);
   late final ReturnReasonDao returnReasonDao = ReturnReasonDao(
     this as AppDatabase,
@@ -15321,6 +15720,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     tReturnDetail,
     company,
     returnReasonTable,
+    mainCategoryTable,
   ];
 }
 
@@ -15508,12 +15908,12 @@ class $$CustomerTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer:
-              () => $$CustomerTableFilterComposer($db: db, $table: table),
-          createOrderingComposer:
-              () => $$CustomerTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer:
-              () => $$CustomerTableAnnotationComposer($db: db, $table: table),
+          createFilteringComposer: () =>
+              $$CustomerTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CustomerTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CustomerTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<String> code = const Value.absent(),
@@ -15558,16 +15958,9 @@ class $$CustomerTableTableManager
                 taxRegNo: taxRegNo,
                 rowid: rowid,
               ),
-          withReferenceMapper:
-              (p0) =>
-                  p0
-                      .map(
-                        (e) => (
-                          e.readTable(table),
-                          BaseReferences(db, table, e),
-                        ),
-                      )
-                      .toList(),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
           prefetchHooksCallback: null,
         ),
       );
@@ -15593,6 +15986,7 @@ typedef $$CustomerTableProcessedTableManager =
 typedef $$ItemTableTableCreateCompanionBuilder =
     ItemTableCompanion Function({
       Value<int> indexNo,
+      Value<int?> itemId,
       required String code,
       required String name,
       Value<String?> model,
@@ -15604,10 +15998,13 @@ typedef $$ItemTableTableCreateCompanionBuilder =
       Value<String?> cl,
       Value<String?> bc,
       Value<int> qty,
+      Value<int?> mainCategoryId,
+      Value<String?> mainCategoryCode,
     });
 typedef $$ItemTableTableUpdateCompanionBuilder =
     ItemTableCompanion Function({
       Value<int> indexNo,
+      Value<int?> itemId,
       Value<String> code,
       Value<String> name,
       Value<String?> model,
@@ -15619,6 +16016,8 @@ typedef $$ItemTableTableUpdateCompanionBuilder =
       Value<String?> cl,
       Value<String?> bc,
       Value<int> qty,
+      Value<int?> mainCategoryId,
+      Value<String?> mainCategoryCode,
     });
 
 class $$ItemTableTableFilterComposer
@@ -15632,6 +16031,11 @@ class $$ItemTableTableFilterComposer
   });
   ColumnFilters<int> get indexNo => $composableBuilder(
     column: $table.indexNo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get itemId => $composableBuilder(
+    column: $table.itemId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -15689,6 +16093,16 @@ class $$ItemTableTableFilterComposer
     column: $table.qty,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<int> get mainCategoryId => $composableBuilder(
+    column: $table.mainCategoryId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mainCategoryCode => $composableBuilder(
+    column: $table.mainCategoryCode,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$ItemTableTableOrderingComposer
@@ -15702,6 +16116,11 @@ class $$ItemTableTableOrderingComposer
   });
   ColumnOrderings<int> get indexNo => $composableBuilder(
     column: $table.indexNo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get itemId => $composableBuilder(
+    column: $table.itemId,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -15759,6 +16178,16 @@ class $$ItemTableTableOrderingComposer
     column: $table.qty,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get mainCategoryId => $composableBuilder(
+    column: $table.mainCategoryId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mainCategoryCode => $composableBuilder(
+    column: $table.mainCategoryCode,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ItemTableTableAnnotationComposer
@@ -15772,6 +16201,9 @@ class $$ItemTableTableAnnotationComposer
   });
   GeneratedColumn<int> get indexNo =>
       $composableBuilder(column: $table.indexNo, builder: (column) => column);
+
+  GeneratedColumn<int> get itemId =>
+      $composableBuilder(column: $table.itemId, builder: (column) => column);
 
   GeneratedColumn<String> get code =>
       $composableBuilder(column: $table.code, builder: (column) => column);
@@ -15805,6 +16237,16 @@ class $$ItemTableTableAnnotationComposer
 
   GeneratedColumn<int> get qty =>
       $composableBuilder(column: $table.qty, builder: (column) => column);
+
+  GeneratedColumn<int> get mainCategoryId => $composableBuilder(
+    column: $table.mainCategoryId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get mainCategoryCode => $composableBuilder(
+    column: $table.mainCategoryCode,
+    builder: (column) => column,
+  );
 }
 
 class $$ItemTableTableTableManager
@@ -15830,15 +16272,16 @@ class $$ItemTableTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer:
-              () => $$ItemTableTableFilterComposer($db: db, $table: table),
-          createOrderingComposer:
-              () => $$ItemTableTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer:
-              () => $$ItemTableTableAnnotationComposer($db: db, $table: table),
+          createFilteringComposer: () =>
+              $$ItemTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ItemTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ItemTableTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<int> indexNo = const Value.absent(),
+                Value<int?> itemId = const Value.absent(),
                 Value<String> code = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<String?> model = const Value.absent(),
@@ -15850,8 +16293,11 @@ class $$ItemTableTableTableManager
                 Value<String?> cl = const Value.absent(),
                 Value<String?> bc = const Value.absent(),
                 Value<int> qty = const Value.absent(),
+                Value<int?> mainCategoryId = const Value.absent(),
+                Value<String?> mainCategoryCode = const Value.absent(),
               }) => ItemTableCompanion(
                 indexNo: indexNo,
+                itemId: itemId,
                 code: code,
                 name: name,
                 model: model,
@@ -15863,10 +16309,13 @@ class $$ItemTableTableTableManager
                 cl: cl,
                 bc: bc,
                 qty: qty,
+                mainCategoryId: mainCategoryId,
+                mainCategoryCode: mainCategoryCode,
               ),
           createCompanionCallback:
               ({
                 Value<int> indexNo = const Value.absent(),
+                Value<int?> itemId = const Value.absent(),
                 required String code,
                 required String name,
                 Value<String?> model = const Value.absent(),
@@ -15878,8 +16327,11 @@ class $$ItemTableTableTableManager
                 Value<String?> cl = const Value.absent(),
                 Value<String?> bc = const Value.absent(),
                 Value<int> qty = const Value.absent(),
+                Value<int?> mainCategoryId = const Value.absent(),
+                Value<String?> mainCategoryCode = const Value.absent(),
               }) => ItemTableCompanion.insert(
                 indexNo: indexNo,
+                itemId: itemId,
                 code: code,
                 name: name,
                 model: model,
@@ -15891,17 +16343,12 @@ class $$ItemTableTableTableManager
                 cl: cl,
                 bc: bc,
                 qty: qty,
+                mainCategoryId: mainCategoryId,
+                mainCategoryCode: mainCategoryCode,
               ),
-          withReferenceMapper:
-              (p0) =>
-                  p0
-                      .map(
-                        (e) => (
-                          e.readTable(table),
-                          BaseReferences(db, table, e),
-                        ),
-                      )
-                      .toList(),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
           prefetchHooksCallback: null,
         ),
       );
@@ -16018,12 +16465,12 @@ class $$RootTableTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer:
-              () => $$RootTableTableFilterComposer($db: db, $table: table),
-          createOrderingComposer:
-              () => $$RootTableTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer:
-              () => $$RootTableTableAnnotationComposer($db: db, $table: table),
+          createFilteringComposer: () =>
+              $$RootTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$RootTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$RootTableTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<String> code = const Value.absent(),
@@ -16044,16 +16491,9 @@ class $$RootTableTableTableManager
                 description: description,
                 rowid: rowid,
               ),
-          withReferenceMapper:
-              (p0) =>
-                  p0
-                      .map(
-                        (e) => (
-                          e.readTable(table),
-                          BaseReferences(db, table, e),
-                        ),
-                      )
-                      .toList(),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
           prefetchHooksCallback: null,
         ),
       );
@@ -16166,12 +16606,12 @@ class $$StoreTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer:
-              () => $$StoreTableFilterComposer($db: db, $table: table),
-          createOrderingComposer:
-              () => $$StoreTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer:
-              () => $$StoreTableAnnotationComposer($db: db, $table: table),
+          createFilteringComposer: () =>
+              $$StoreTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$StoreTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$StoreTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<String> code = const Value.absent(),
@@ -16192,16 +16632,9 @@ class $$StoreTableTableManager
                 description: description,
                 rowid: rowid,
               ),
-          withReferenceMapper:
-              (p0) =>
-                  p0
-                      .map(
-                        (e) => (
-                          e.readTable(table),
-                          BaseReferences(db, table, e),
-                        ),
-                      )
-                      .toList(),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
           prefetchHooksCallback: null,
         ),
       );
@@ -16330,12 +16763,12 @@ class $$OperatorTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer:
-              () => $$OperatorTableFilterComposer($db: db, $table: table),
-          createOrderingComposer:
-              () => $$OperatorTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer:
-              () => $$OperatorTableAnnotationComposer($db: db, $table: table),
+          createFilteringComposer: () =>
+              $$OperatorTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$OperatorTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$OperatorTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<String> macAddress = const Value.absent(),
@@ -16360,16 +16793,9 @@ class $$OperatorTableTableManager
                 opName: opName,
                 rowid: rowid,
               ),
-          withReferenceMapper:
-              (p0) =>
-                  p0
-                      .map(
-                        (e) => (
-                          e.readTable(table),
-                          BaseReferences(db, table, e),
-                        ),
-                      )
-                      .toList(),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
           prefetchHooksCallback: null,
         ),
       );
@@ -16546,13 +16972,12 @@ class $$UserProfileTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer:
-              () => $$UserProfileTableFilterComposer($db: db, $table: table),
-          createOrderingComposer:
-              () => $$UserProfileTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer:
-              () =>
-                  $$UserProfileTableAnnotationComposer($db: db, $table: table),
+          createFilteringComposer: () =>
+              $$UserProfileTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$UserProfileTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$UserProfileTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<String> macAddress = const Value.absent(),
@@ -16589,16 +17014,9 @@ class $$UserProfileTableTableManager
                 mobileNo: mobileNo,
                 rowid: rowid,
               ),
-          withReferenceMapper:
-              (p0) =>
-                  p0
-                      .map(
-                        (e) => (
-                          e.readTable(table),
-                          BaseReferences(db, table, e),
-                        ),
-                      )
-                      .toList(),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
           prefetchHooksCallback: null,
         ),
       );
@@ -16771,13 +17189,12 @@ class $$ItemMovementTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer:
-              () => $$ItemMovementTableFilterComposer($db: db, $table: table),
-          createOrderingComposer:
-              () => $$ItemMovementTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer:
-              () =>
-                  $$ItemMovementTableAnnotationComposer($db: db, $table: table),
+          createFilteringComposer: () =>
+              $$ItemMovementTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ItemMovementTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ItemMovementTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<int> indexNo = const Value.absent(),
@@ -16810,16 +17227,9 @@ class $$ItemMovementTableTableManager
                 qout: qout,
                 status: status,
               ),
-          withReferenceMapper:
-              (p0) =>
-                  p0
-                      .map(
-                        (e) => (
-                          e.readTable(table),
-                          BaseReferences(db, table, e),
-                        ),
-                      )
-                      .toList(),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
           prefetchHooksCallback: null,
         ),
       );
@@ -16981,12 +17391,12 @@ class $$ItemFreeTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer:
-              () => $$ItemFreeTableFilterComposer($db: db, $table: table),
-          createOrderingComposer:
-              () => $$ItemFreeTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer:
-              () => $$ItemFreeTableAnnotationComposer($db: db, $table: table),
+          createFilteringComposer: () =>
+              $$ItemFreeTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ItemFreeTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ItemFreeTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<int> indexNo = const Value.absent(),
@@ -17015,16 +17425,9 @@ class $$ItemFreeTableTableManager
                 qty: qty,
                 noOfItemsFree: noOfItemsFree,
               ),
-          withReferenceMapper:
-              (p0) =>
-                  p0
-                      .map(
-                        (e) => (
-                          e.readTable(table),
-                          BaseReferences(db, table, e),
-                        ),
-                      )
-                      .toList(),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
           prefetchHooksCallback: null,
         ),
       );
@@ -17446,12 +17849,12 @@ class $$TSLSumTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer:
-              () => $$TSLSumTableFilterComposer($db: db, $table: table),
-          createOrderingComposer:
-              () => $$TSLSumTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer:
-              () => $$TSLSumTableAnnotationComposer($db: db, $table: table),
+          createFilteringComposer: () =>
+              $$TSLSumTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TSLSumTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TSLSumTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<int> indexNo = const Value.absent(),
@@ -17548,16 +17951,9 @@ class $$TSLSumTableTableManager
                 storeCode: storeCode,
                 refNo: refNo,
               ),
-          withReferenceMapper:
-              (p0) =>
-                  p0
-                      .map(
-                        (e) => (
-                          e.readTable(table),
-                          BaseReferences(db, table, e),
-                        ),
-                      )
-                      .toList(),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
           prefetchHooksCallback: null,
         ),
       );
@@ -17979,12 +18375,12 @@ class $$TSLSumTempTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer:
-              () => $$TSLSumTempTableFilterComposer($db: db, $table: table),
-          createOrderingComposer:
-              () => $$TSLSumTempTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer:
-              () => $$TSLSumTempTableAnnotationComposer($db: db, $table: table),
+          createFilteringComposer: () =>
+              $$TSLSumTempTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TSLSumTempTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TSLSumTempTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<int> indexNo = const Value.absent(),
@@ -18081,16 +18477,9 @@ class $$TSLSumTempTableTableManager
                 storeCode: storeCode,
                 refNo: refNo,
               ),
-          withReferenceMapper:
-              (p0) =>
-                  p0
-                      .map(
-                        (e) => (
-                          e.readTable(table),
-                          BaseReferences(db, table, e),
-                        ),
-                      )
-                      .toList(),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
           prefetchHooksCallback: null,
         ),
       );
@@ -18123,6 +18512,8 @@ typedef $$TSLSalesDetailTableCreateCompanionBuilder =
       Value<String?> batchNo,
       Value<double?> salesPrice,
       Value<double?> maxPrice,
+      Value<double?> discount,
+      Value<double?> disAmount,
       Value<double?> qty,
       Value<String?> status,
       Value<bool> isUpload,
@@ -18143,6 +18534,8 @@ typedef $$TSLSalesDetailTableUpdateCompanionBuilder =
       Value<String?> batchNo,
       Value<double?> salesPrice,
       Value<double?> maxPrice,
+      Value<double?> discount,
+      Value<double?> disAmount,
       Value<double?> qty,
       Value<String?> status,
       Value<bool> isUpload,
@@ -18200,6 +18593,16 @@ class $$TSLSalesDetailTableFilterComposer
 
   ColumnFilters<double> get maxPrice => $composableBuilder(
     column: $table.maxPrice,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get discount => $composableBuilder(
+    column: $table.discount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get disAmount => $composableBuilder(
+    column: $table.disAmount,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -18298,6 +18701,16 @@ class $$TSLSalesDetailTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get discount => $composableBuilder(
+    column: $table.discount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get disAmount => $composableBuilder(
+    column: $table.disAmount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<double> get qty => $composableBuilder(
     column: $table.qty,
     builder: (column) => ColumnOrderings(column),
@@ -18381,6 +18794,12 @@ class $$TSLSalesDetailTableAnnotationComposer
   GeneratedColumn<double> get maxPrice =>
       $composableBuilder(column: $table.maxPrice, builder: (column) => column);
 
+  GeneratedColumn<double> get discount =>
+      $composableBuilder(column: $table.discount, builder: (column) => column);
+
+  GeneratedColumn<double> get disAmount =>
+      $composableBuilder(column: $table.disAmount, builder: (column) => column);
+
   GeneratedColumn<double> get qty =>
       $composableBuilder(column: $table.qty, builder: (column) => column);
 
@@ -18440,16 +18859,12 @@ class $$TSLSalesDetailTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer:
-              () => $$TSLSalesDetailTableFilterComposer($db: db, $table: table),
-          createOrderingComposer:
-              () =>
-                  $$TSLSalesDetailTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer:
-              () => $$TSLSalesDetailTableAnnotationComposer(
-                $db: db,
-                $table: table,
-              ),
+          createFilteringComposer: () =>
+              $$TSLSalesDetailTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TSLSalesDetailTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TSLSalesDetailTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<int> indexNo = const Value.absent(),
@@ -18460,6 +18875,8 @@ class $$TSLSalesDetailTableTableManager
                 Value<String?> batchNo = const Value.absent(),
                 Value<double?> salesPrice = const Value.absent(),
                 Value<double?> maxPrice = const Value.absent(),
+                Value<double?> discount = const Value.absent(),
+                Value<double?> disAmount = const Value.absent(),
                 Value<double?> qty = const Value.absent(),
                 Value<String?> status = const Value.absent(),
                 Value<bool> isUpload = const Value.absent(),
@@ -18478,6 +18895,8 @@ class $$TSLSalesDetailTableTableManager
                 batchNo: batchNo,
                 salesPrice: salesPrice,
                 maxPrice: maxPrice,
+                discount: discount,
+                disAmount: disAmount,
                 qty: qty,
                 status: status,
                 isUpload: isUpload,
@@ -18498,6 +18917,8 @@ class $$TSLSalesDetailTableTableManager
                 Value<String?> batchNo = const Value.absent(),
                 Value<double?> salesPrice = const Value.absent(),
                 Value<double?> maxPrice = const Value.absent(),
+                Value<double?> discount = const Value.absent(),
+                Value<double?> disAmount = const Value.absent(),
                 Value<double?> qty = const Value.absent(),
                 Value<String?> status = const Value.absent(),
                 Value<bool> isUpload = const Value.absent(),
@@ -18516,6 +18937,8 @@ class $$TSLSalesDetailTableTableManager
                 batchNo: batchNo,
                 salesPrice: salesPrice,
                 maxPrice: maxPrice,
+                discount: discount,
+                disAmount: disAmount,
                 qty: qty,
                 status: status,
                 isUpload: isUpload,
@@ -18526,16 +18949,9 @@ class $$TSLSalesDetailTableTableManager
                 returnQty: returnQty,
                 returnReason: returnReason,
               ),
-          withReferenceMapper:
-              (p0) =>
-                  p0
-                      .map(
-                        (e) => (
-                          e.readTable(table),
-                          BaseReferences(db, table, e),
-                        ),
-                      )
-                      .toList(),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
           prefetchHooksCallback: null,
         ),
       );
@@ -18885,18 +19301,12 @@ class $$TSLSalesDetailTempTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer:
-              () => $$TSLSalesDetailTempTableFilterComposer(
-                $db: db,
-                $table: table,
-              ),
-          createOrderingComposer:
-              () => $$TSLSalesDetailTempTableOrderingComposer(
-                $db: db,
-                $table: table,
-              ),
-          createComputedFieldComposer:
-              () => $$TSLSalesDetailTempTableAnnotationComposer(
+          createFilteringComposer: () =>
+              $$TSLSalesDetailTempTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TSLSalesDetailTempTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TSLSalesDetailTempTableAnnotationComposer(
                 $db: db,
                 $table: table,
               ),
@@ -18976,16 +19386,9 @@ class $$TSLSalesDetailTempTableTableManager
                 returnQty: returnQty,
                 returnReason: returnReason,
               ),
-          withReferenceMapper:
-              (p0) =>
-                  p0
-                      .map(
-                        (e) => (
-                          e.readTable(table),
-                          BaseReferences(db, table, e),
-                        ),
-                      )
-                      .toList(),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
           prefetchHooksCallback: null,
         ),
       );
@@ -19151,13 +19554,12 @@ class $$BankDetailsTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer:
-              () => $$BankDetailsTableFilterComposer($db: db, $table: table),
-          createOrderingComposer:
-              () => $$BankDetailsTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer:
-              () =>
-                  $$BankDetailsTableAnnotationComposer($db: db, $table: table),
+          createFilteringComposer: () =>
+              $$BankDetailsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BankDetailsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$BankDetailsTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<int> indexNo = const Value.absent(),
@@ -19186,16 +19588,9 @@ class $$BankDetailsTableTableManager
                 branchCode: branchCode,
                 branchName: branchName,
               ),
-          withReferenceMapper:
-              (p0) =>
-                  p0
-                      .map(
-                        (e) => (
-                          e.readTable(table),
-                          BaseReferences(db, table, e),
-                        ),
-                      )
-                      .toList(),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
           prefetchHooksCallback: null,
         ),
       );
@@ -19400,12 +19795,12 @@ class $$UserLoginTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer:
-              () => $$UserLoginTableFilterComposer($db: db, $table: table),
-          createOrderingComposer:
-              () => $$UserLoginTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer:
-              () => $$UserLoginTableAnnotationComposer($db: db, $table: table),
+          createFilteringComposer: () =>
+              $$UserLoginTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$UserLoginTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$UserLoginTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<int> indexNo = const Value.absent(),
@@ -19446,16 +19841,9 @@ class $$UserLoginTableTableManager
                 branch: branch,
                 status: status,
               ),
-          withReferenceMapper:
-              (p0) =>
-                  p0
-                      .map(
-                        (e) => (
-                          e.readTable(table),
-                          BaseReferences(db, table, e),
-                        ),
-                      )
-                      .toList(),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
           prefetchHooksCallback: null,
         ),
       );
@@ -19705,16 +20093,12 @@ class $$ChequeDetailsTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer:
-              () => $$ChequeDetailsTableFilterComposer($db: db, $table: table),
-          createOrderingComposer:
-              () =>
-                  $$ChequeDetailsTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer:
-              () => $$ChequeDetailsTableAnnotationComposer(
-                $db: db,
-                $table: table,
-              ),
+          createFilteringComposer: () =>
+              $$ChequeDetailsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ChequeDetailsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ChequeDetailsTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<int> indexNo = const Value.absent(),
@@ -19767,16 +20151,9 @@ class $$ChequeDetailsTableTableManager
                 type: type,
                 isUpload: isUpload,
               ),
-          withReferenceMapper:
-              (p0) =>
-                  p0
-                      .map(
-                        (e) => (
-                          e.readTable(table),
-                          BaseReferences(db, table, e),
-                        ),
-                      )
-                      .toList(),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
           prefetchHooksCallback: null,
         ),
       );
@@ -20122,13 +20499,12 @@ class $$ArrearsListTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer:
-              () => $$ArrearsListTableFilterComposer($db: db, $table: table),
-          createOrderingComposer:
-              () => $$ArrearsListTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer:
-              () =>
-                  $$ArrearsListTableAnnotationComposer($db: db, $table: table),
+          createFilteringComposer: () =>
+              $$ArrearsListTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ArrearsListTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ArrearsListTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<int> indexNo = const Value.absent(),
@@ -20205,16 +20581,9 @@ class $$ArrearsListTableTableManager
                 penalty: penalty,
                 root: root,
               ),
-          withReferenceMapper:
-              (p0) =>
-                  p0
-                      .map(
-                        (e) => (
-                          e.readTable(table),
-                          BaseReferences(db, table, e),
-                        ),
-                      )
-                      .toList(),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
           prefetchHooksCallback: null,
         ),
       );
@@ -20348,19 +20717,12 @@ class $$ArrearsListItemTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer:
-              () =>
-                  $$ArrearsListItemTableFilterComposer($db: db, $table: table),
-          createOrderingComposer:
-              () => $$ArrearsListItemTableOrderingComposer(
-                $db: db,
-                $table: table,
-              ),
-          createComputedFieldComposer:
-              () => $$ArrearsListItemTableAnnotationComposer(
-                $db: db,
-                $table: table,
-              ),
+          createFilteringComposer: () =>
+              $$ArrearsListItemTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ArrearsListItemTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ArrearsListItemTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<int> indexNo = const Value.absent(),
@@ -20381,16 +20743,9 @@ class $$ArrearsListItemTableTableManager
                 mobRef: mobRef,
                 itemName: itemName,
               ),
-          withReferenceMapper:
-              (p0) =>
-                  p0
-                      .map(
-                        (e) => (
-                          e.readTable(table),
-                          BaseReferences(db, table, e),
-                        ),
-                      )
-                      .toList(),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
           prefetchHooksCallback: null,
         ),
       );
@@ -20727,12 +21082,12 @@ class $$ReceiptTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer:
-              () => $$ReceiptTableFilterComposer($db: db, $table: table),
-          createOrderingComposer:
-              () => $$ReceiptTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer:
-              () => $$ReceiptTableAnnotationComposer($db: db, $table: table),
+          createFilteringComposer: () =>
+              $$ReceiptTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ReceiptTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ReceiptTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<int> receiptNo = const Value.absent(),
@@ -20805,16 +21160,9 @@ class $$ReceiptTableTableManager
                 status: status,
                 isUpload: isUpload,
               ),
-          withReferenceMapper:
-              (p0) =>
-                  p0
-                      .map(
-                        (e) => (
-                          e.readTable(table),
-                          BaseReferences(db, table, e),
-                        ),
-                      )
-                      .toList(),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
           prefetchHooksCallback: null,
         ),
       );
@@ -21161,16 +21509,12 @@ class $$ReceiptHistoryTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer:
-              () => $$ReceiptHistoryTableFilterComposer($db: db, $table: table),
-          createOrderingComposer:
-              () =>
-                  $$ReceiptHistoryTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer:
-              () => $$ReceiptHistoryTableAnnotationComposer(
-                $db: db,
-                $table: table,
-              ),
+          createFilteringComposer: () =>
+              $$ReceiptHistoryTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ReceiptHistoryTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ReceiptHistoryTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<int> indexNo = const Value.absent(),
@@ -21247,16 +21591,9 @@ class $$ReceiptHistoryTableTableManager
                 longitude: longitude,
                 status: status,
               ),
-          withReferenceMapper:
-              (p0) =>
-                  p0
-                      .map(
-                        (e) => (
-                          e.readTable(table),
-                          BaseReferences(db, table, e),
-                        ),
-                      )
-                      .toList(),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
           prefetchHooksCallback: null,
         ),
       );
@@ -21501,18 +21838,12 @@ class $$CustomerVisitTableTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer:
-              () => $$CustomerVisitTableTableFilterComposer(
-                $db: db,
-                $table: table,
-              ),
-          createOrderingComposer:
-              () => $$CustomerVisitTableTableOrderingComposer(
-                $db: db,
-                $table: table,
-              ),
-          createComputedFieldComposer:
-              () => $$CustomerVisitTableTableAnnotationComposer(
+          createFilteringComposer: () =>
+              $$CustomerVisitTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CustomerVisitTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CustomerVisitTableTableAnnotationComposer(
                 $db: db,
                 $table: table,
               ),
@@ -21564,16 +21895,9 @@ class $$CustomerVisitTableTableTableManager
                 longitude: longitude,
                 synced: synced,
               ),
-          withReferenceMapper:
-              (p0) =>
-                  p0
-                      .map(
-                        (e) => (
-                          e.readTable(table),
-                          BaseReferences(db, table, e),
-                        ),
-                      )
-                      .toList(),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
           prefetchHooksCallback: null,
         ),
       );
@@ -21831,18 +22155,12 @@ class $$LocationDataTableTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer:
-              () => $$LocationDataTableTableFilterComposer(
-                $db: db,
-                $table: table,
-              ),
-          createOrderingComposer:
-              () => $$LocationDataTableTableOrderingComposer(
-                $db: db,
-                $table: table,
-              ),
-          createComputedFieldComposer:
-              () => $$LocationDataTableTableAnnotationComposer(
+          createFilteringComposer: () =>
+              $$LocationDataTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocationDataTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocationDataTableTableAnnotationComposer(
                 $db: db,
                 $table: table,
               ),
@@ -21898,16 +22216,9 @@ class $$LocationDataTableTableTableManager
                 userId: userId,
                 synced: synced,
               ),
-          withReferenceMapper:
-              (p0) =>
-                  p0
-                      .map(
-                        (e) => (
-                          e.readTable(table),
-                          BaseReferences(db, table, e),
-                        ),
-                      )
-                      .toList(),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
           prefetchHooksCallback: null,
         ),
       );
@@ -22193,12 +22504,12 @@ class $$TReturnSumTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer:
-              () => $$TReturnSumTableFilterComposer($db: db, $table: table),
-          createOrderingComposer:
-              () => $$TReturnSumTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer:
-              () => $$TReturnSumTableAnnotationComposer($db: db, $table: table),
+          createFilteringComposer: () =>
+              $$TReturnSumTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TReturnSumTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TReturnSumTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<int> indexNo = const Value.absent(),
@@ -22259,16 +22570,9 @@ class $$TReturnSumTableTableManager
                 longitude: longitude,
                 storeCode: storeCode,
               ),
-          withReferenceMapper:
-              (p0) =>
-                  p0
-                      .map(
-                        (e) => (
-                          e.readTable(table),
-                          BaseReferences(db, table, e),
-                        ),
-                      )
-                      .toList(),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
           prefetchHooksCallback: null,
         ),
       );
@@ -22511,16 +22815,12 @@ class $$TReturnDetailTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer:
-              () => $$TReturnDetailTableFilterComposer($db: db, $table: table),
-          createOrderingComposer:
-              () =>
-                  $$TReturnDetailTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer:
-              () => $$TReturnDetailTableAnnotationComposer(
-                $db: db,
-                $table: table,
-              ),
+          createFilteringComposer: () =>
+              $$TReturnDetailTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TReturnDetailTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TReturnDetailTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<int> indexNo = const Value.absent(),
@@ -22569,16 +22869,9 @@ class $$TReturnDetailTableTableManager
                 isUpload: isUpload,
                 returnReason: returnReason,
               ),
-          withReferenceMapper:
-              (p0) =>
-                  p0
-                      .map(
-                        (e) => (
-                          e.readTable(table),
-                          BaseReferences(db, table, e),
-                        ),
-                      )
-                      .toList(),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
           prefetchHooksCallback: null,
         ),
       );
@@ -22706,12 +22999,12 @@ class $$CompanyTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer:
-              () => $$CompanyTableFilterComposer($db: db, $table: table),
-          createOrderingComposer:
-              () => $$CompanyTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer:
-              () => $$CompanyTableAnnotationComposer($db: db, $table: table),
+          createFilteringComposer: () =>
+              $$CompanyTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CompanyTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CompanyTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
@@ -22724,16 +23017,9 @@ class $$CompanyTableTableManager
                 required String code,
                 required String name,
               }) => CompanyCompanion.insert(id: id, code: code, name: name),
-          withReferenceMapper:
-              (p0) =>
-                  p0
-                      .map(
-                        (e) => (
-                          e.readTable(table),
-                          BaseReferences(db, table, e),
-                        ),
-                      )
-                      .toList(),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
           prefetchHooksCallback: null,
         ),
       );
@@ -22866,18 +23152,12 @@ class $$ReturnReasonTableTableTableManager
         TableManagerState(
           db: db,
           table: table,
-          createFilteringComposer:
-              () => $$ReturnReasonTableTableFilterComposer(
-                $db: db,
-                $table: table,
-              ),
-          createOrderingComposer:
-              () => $$ReturnReasonTableTableOrderingComposer(
-                $db: db,
-                $table: table,
-              ),
-          createComputedFieldComposer:
-              () => $$ReturnReasonTableTableAnnotationComposer(
+          createFilteringComposer: () =>
+              $$ReturnReasonTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ReturnReasonTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ReturnReasonTableTableAnnotationComposer(
                 $db: db,
                 $table: table,
               ),
@@ -22901,16 +23181,9 @@ class $$ReturnReasonTableTableTableManager
                 code: code,
                 description: description,
               ),
-          withReferenceMapper:
-              (p0) =>
-                  p0
-                      .map(
-                        (e) => (
-                          e.readTable(table),
-                          BaseReferences(db, table, e),
-                        ),
-                      )
-                      .toList(),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
           prefetchHooksCallback: null,
         ),
       );
@@ -22935,6 +23208,198 @@ typedef $$ReturnReasonTableTableProcessedTableManager =
         >,
       ),
       ReturnReasonTableData,
+      PrefetchHooks Function()
+    >;
+typedef $$MainCategoryTableTableCreateCompanionBuilder =
+    MainCategoryTableCompanion Function({
+      Value<int> id,
+      required String code,
+      required String description,
+      Value<int?> departmentId,
+    });
+typedef $$MainCategoryTableTableUpdateCompanionBuilder =
+    MainCategoryTableCompanion Function({
+      Value<int> id,
+      Value<String> code,
+      Value<String> description,
+      Value<int?> departmentId,
+    });
+
+class $$MainCategoryTableTableFilterComposer
+    extends Composer<_$AppDatabase, $MainCategoryTableTable> {
+  $$MainCategoryTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get code => $composableBuilder(
+    column: $table.code,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get departmentId => $composableBuilder(
+    column: $table.departmentId,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$MainCategoryTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $MainCategoryTableTable> {
+  $$MainCategoryTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get code => $composableBuilder(
+    column: $table.code,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get departmentId => $composableBuilder(
+    column: $table.departmentId,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MainCategoryTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MainCategoryTableTable> {
+  $$MainCategoryTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get code =>
+      $composableBuilder(column: $table.code, builder: (column) => column);
+
+  GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get departmentId => $composableBuilder(
+    column: $table.departmentId,
+    builder: (column) => column,
+  );
+}
+
+class $$MainCategoryTableTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MainCategoryTableTable,
+          MainCategoryTableData,
+          $$MainCategoryTableTableFilterComposer,
+          $$MainCategoryTableTableOrderingComposer,
+          $$MainCategoryTableTableAnnotationComposer,
+          $$MainCategoryTableTableCreateCompanionBuilder,
+          $$MainCategoryTableTableUpdateCompanionBuilder,
+          (
+            MainCategoryTableData,
+            BaseReferences<
+              _$AppDatabase,
+              $MainCategoryTableTable,
+              MainCategoryTableData
+            >,
+          ),
+          MainCategoryTableData,
+          PrefetchHooks Function()
+        > {
+  $$MainCategoryTableTableTableManager(
+    _$AppDatabase db,
+    $MainCategoryTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MainCategoryTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MainCategoryTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MainCategoryTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> code = const Value.absent(),
+                Value<String> description = const Value.absent(),
+                Value<int?> departmentId = const Value.absent(),
+              }) => MainCategoryTableCompanion(
+                id: id,
+                code: code,
+                description: description,
+                departmentId: departmentId,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String code,
+                required String description,
+                Value<int?> departmentId = const Value.absent(),
+              }) => MainCategoryTableCompanion.insert(
+                id: id,
+                code: code,
+                description: description,
+                departmentId: departmentId,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$MainCategoryTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MainCategoryTableTable,
+      MainCategoryTableData,
+      $$MainCategoryTableTableFilterComposer,
+      $$MainCategoryTableTableOrderingComposer,
+      $$MainCategoryTableTableAnnotationComposer,
+      $$MainCategoryTableTableCreateCompanionBuilder,
+      $$MainCategoryTableTableUpdateCompanionBuilder,
+      (
+        MainCategoryTableData,
+        BaseReferences<
+          _$AppDatabase,
+          $MainCategoryTableTable,
+          MainCategoryTableData
+        >,
+      ),
+      MainCategoryTableData,
       PrefetchHooks Function()
     >;
 
@@ -22991,4 +23456,6 @@ class $AppDatabaseManager {
       $$CompanyTableTableManager(_db, _db.company);
   $$ReturnReasonTableTableTableManager get returnReasonTable =>
       $$ReturnReasonTableTableTableManager(_db, _db.returnReasonTable);
+  $$MainCategoryTableTableTableManager get mainCategoryTable =>
+      $$MainCategoryTableTableTableManager(_db, _db.mainCategoryTable);
 }

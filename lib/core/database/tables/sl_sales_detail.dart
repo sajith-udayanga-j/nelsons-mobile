@@ -10,8 +10,8 @@ class TSLSalesDetail extends Table {
   TextColumn get batchNo => text().nullable()();
   RealColumn get salesPrice => real().nullable()();
   RealColumn get maxPrice => real().nullable()();
-  // RealColumn get discount => real().nullable()();
-  // RealColumn get disAmount => real().nullable()();
+  RealColumn get discount => real().nullable()();
+  RealColumn get disAmount => real().nullable()();
   RealColumn get qty => real().nullable()();
   TextColumn get status => text().nullable()();
   BoolColumn get isUpload => boolean().withDefault(const Constant(false))();
@@ -25,4 +25,3 @@ class TSLSalesDetail extends Table {
   @override
   String get tableName => 't_sl_det';
 }
-

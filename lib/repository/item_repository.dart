@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:logger/logger.dart';
 import 'package:mobile_sales_app/business_logic/models/item.dart' as model;
 import 'package:mobile_sales_app/business_logic/models/item_free.dart';
+import 'package:mobile_sales_app/business_logic/models/main_category.dart';
 import 'package:mobile_sales_app/core/services/api_service.dart';
 import 'package:mobile_sales_app/core/database/app_database.dart';
 
@@ -178,17 +179,49 @@ class ItemRepository {
     );
   }
 
+  /// Fetch main categories from API before downloading items
+  Future<List<MainCategory>> fetchMainCategories({
+    required String cluster,
+    String? branch,
+  }) async {
+    try {
+      final response = await _apiService.get(
+        _apiService.getMainCategories,
+        queryParameters: {
+          'cl': cluster,
+          if (branch != null && branch.isNotEmpty) 'bc': branch,
+        },
+      );
+
+      final dynamic decoded =
+          response is String ? jsonDecode(response) : response;
+      final data = decoded is Map ? decoded['data'] : null;
+      final rawList =
+          data is Map ? (data['main_categories'] as List<dynamic>? ?? []) : [];
+
+      return rawList
+          .whereType<Map>()
+          .map((e) => MainCategory.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    } catch (e) {
+      _logger.e('Error fetching main categories: $e');
+      rethrow;
+    }
+  }
+
   /// Get items from local database with calculated available quantities
   Future<List<model.Item>> getLocalItemsWithAvailableQty({
     required AppDatabase database,
     int limit = 50,
     int offset = 0,
     String? searchQuery,
+    int? mainCategoryId,
   }) async {
     final itemsWithQty = await database.getItemsWithAvailableQty(
       limit: limit,
       offset: offset,
       searchQuery: searchQuery,
+      mainCategoryId: mainCategoryId,
     );
 
     return itemsWithQty
@@ -233,6 +266,7 @@ class ItemRepository {
   model.Item _itemDataToItem(ItemTableData itemData, int availableQty) {
     return model.Item(
       indexNo: itemData.indexNo,
+      itemId: itemData.itemId,
       code: itemData.code,
       name: itemData.name,
       model: itemData.model,
@@ -248,6 +282,8 @@ class ItemRepository {
         0,
         999999,
       ), // Calculated available quantity
+      mainCategoryId: itemData.mainCategoryId,
+      mainCategoryCode: itemData.mainCategoryCode,
     );
   }
 }

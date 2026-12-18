@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 // import 'package:logger/web.dart';
+import 'package:mobile_sales_app/business_logic/providers/collection_provider.dart';
 import 'package:mobile_sales_app/business_logic/providers/master_data_provider.dart';
 import 'package:mobile_sales_app/business_logic/providers/sales_provider.dart';
 // import 'package:mobile_sales_app/business_logic/providers/visit_provider.dart';
@@ -46,8 +47,17 @@ class _CustomerSelectionState extends ConsumerState<CustomerSelection> {
 
   void _onSearchChanged() {
     final query = _searchController.text;
+    if (mounted) {
+      setState(() {});
+    }
     // Use the new optimized search method
     ref.read(masterDataProvider.notifier).searchCustomersWithVisitInfo(query);
+  }
+
+  void _clearSearch() {
+    if (_searchController.text.isEmpty) return;
+    _searchController.clear();
+    FocusScope.of(context).unfocus();
   }
 
   void _onScroll() {
@@ -126,9 +136,7 @@ class _CustomerSelectionState extends ConsumerState<CustomerSelection> {
                   prefixIcon: Icons.search,
                   suffixIcon:
                       _searchController.text.isNotEmpty ? Icons.clear : null,
-                  // onSuffixIconPressed: () {
-                  //   _searchController.clear();
-                  // },
+                  onSuffixIconPressed: _clearSearch,
                 ),
               ],
             ),
@@ -231,7 +239,12 @@ class _CustomerSelectionState extends ConsumerState<CustomerSelection> {
       margin: const EdgeInsets.only(bottom: 12),
       decoration: AppTheme.getBusinessCardDecoration(context),
       child: InkWell(
-        onTap: () => _showCustomerOptions(customer),
+        onTap: () {
+          _clearSearch();
+          context.push(
+            RouteNames.addProductsWithParams(customer.code, customer.name),
+          );
+        },
         borderRadius: BorderRadius.circular(16),
         child: Stack(
           children: [
@@ -284,6 +297,23 @@ class _CustomerSelectionState extends ConsumerState<CustomerSelection> {
                             color: AppTheme.successGreen,
                           ),
                         ),
+                      ),
+                      const SizedBox(width: 4),
+                      IconButton(
+                        tooltip: 'Collection Receipts',
+                        visualDensity: VisualDensity.compact,
+                        icon: Icon(
+                          Icons.receipt_long_outlined,
+                          size: 20,
+                          color: AppTheme.successGreen,
+                        ),
+                        onPressed: () {
+                          _clearSearch();
+                          ref
+                              .read(collectionProvider.notifier)
+                              .focusCustomerPendingReceipts(customer.code);
+                          context.go(RouteNames.receipt);
+                        },
                       ),
                     ],
                   ),
@@ -669,6 +699,7 @@ class _CustomerSelectionState extends ConsumerState<CustomerSelection> {
                 subtitle: 'Begin new sales transaction',
                 color: AppTheme.primaryBlue,
                 onTap: () {
+                  _clearSearch();
                   Navigator.pop(context);
                   context.push(
                     RouteNames.cartWithParams(customer.code, customer.name),
@@ -696,7 +727,11 @@ class _CustomerSelectionState extends ConsumerState<CustomerSelection> {
                 subtitle: 'Process payment collection',
                 color: AppTheme.successGreen,
                 onTap: () {
+                  _clearSearch();
                   Navigator.pop(context);
+                  ref
+                      .read(collectionProvider.notifier)
+                      .focusCustomerPendingReceipts(customer.code);
                   // Use the same receipts destination as the shell navigation.
                   context.go(RouteNames.receipt);
                 },

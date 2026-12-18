@@ -1,3 +1,23 @@
+class ReceiptLineItem {
+  final String code;
+  final String description;
+  final double qty;
+  final double unitPrice;
+  final double lineTotal;
+  final double freeQty;
+  final bool isReturn;
+
+  const ReceiptLineItem({
+    required this.code,
+    required this.description,
+    required this.qty,
+    required this.unitPrice,
+    required this.lineTotal,
+    this.freeQty = 0.0,
+    this.isReturn = false,
+  });
+}
+
 class ReceiptData {
   final String receiptType; // 'SALES' or 'COLLECTION'
   final String referenceNo;
@@ -6,16 +26,23 @@ class ReceiptData {
   final String agreementNo;
   final String customerName;
   final String customerAddress;
+  final String? customerPhone;
   final String itemName;
+  final List<ReceiptLineItem> items;
+  final double grossAmount;
+  final double discountAmount;
+  final double returnTotal;
   final double totalOutstanding;
   final double paidAmount;
   final String amountInWords;
   final double balance;
   final String operator;
+  final String? branchName;
   final PaymentBreakdown paymentBreakdown;
   final CompanyInfo companyInfo;
+  final bool isDuplicate;
 
-  ReceiptData({
+  const ReceiptData({
     required this.receiptType,
     required this.referenceNo,
     required this.date,
@@ -23,15 +50,56 @@ class ReceiptData {
     required this.agreementNo,
     required this.customerName,
     required this.customerAddress,
+    this.customerPhone,
     required this.itemName,
+    this.items = const [],
+    this.grossAmount = 0.0,
+    this.discountAmount = 0.0,
+    this.returnTotal = 0.0,
     required this.totalOutstanding,
     required this.paidAmount,
     required this.amountInWords,
     required this.balance,
     required this.operator,
+    this.branchName,
     required this.paymentBreakdown,
     required this.companyInfo,
+    this.isDuplicate = false,
   });
+
+  bool get isSales => receiptType.toUpperCase() == 'SALES';
+  bool get isOrder => receiptType.toUpperCase() == 'ORDER';
+  bool get hasLineItems => isSales || isOrder;
+
+  ReceiptData copyWith({
+    bool? isDuplicate,
+    CompanyInfo? companyInfo,
+  }) {
+    return ReceiptData(
+      receiptType: receiptType,
+      referenceNo: referenceNo,
+      date: date,
+      time: time,
+      agreementNo: agreementNo,
+      customerName: customerName,
+      customerAddress: customerAddress,
+      customerPhone: customerPhone,
+      itemName: itemName,
+      items: items,
+      grossAmount: grossAmount,
+      discountAmount: discountAmount,
+      returnTotal: returnTotal,
+      totalOutstanding: totalOutstanding,
+      paidAmount: paidAmount,
+      amountInWords: amountInWords,
+      balance: balance,
+      operator: operator,
+      branchName: branchName,
+      paymentBreakdown: paymentBreakdown,
+      companyInfo: companyInfo ?? this.companyInfo,
+      isDuplicate: isDuplicate ?? this.isDuplicate,
+    );
+  }
 }
 
 class PaymentBreakdown {
@@ -41,7 +109,7 @@ class PaymentBreakdown {
   final List<ChequeInfo> cheques;
   final PaymentType paymentType; // CASH, CHEQUE, MIXED, CREDIT
 
-  PaymentBreakdown({
+  const PaymentBreakdown({
     required this.cashAmount,
     required this.chequeAmount,
     required this.creditAmount,
@@ -64,7 +132,7 @@ class ChequeInfo {
   final String? accountNo;
   final String chequeDate;
 
-  ChequeInfo({
+  const ChequeInfo({
     required this.chequeNo,
     required this.amount,
     this.bank,
@@ -79,7 +147,7 @@ class CompanyInfo {
   final String address;
   final String telephone;
 
-  CompanyInfo({
+  const CompanyInfo({
     required this.name,
     required this.address,
     required this.telephone,
